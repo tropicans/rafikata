@@ -190,7 +190,7 @@ async function home() {
     ? 'Pemeriksaan AI aktif (' + esc(state.host) + ')'
     : 'Kamus lokal terbatas · AI belum aktif'
 
-  const ig = await api('list_ignore')
+  const [ig, lrn] = await Promise.all([api('list_ignore'), api('learning_stats')])
   const docsHtml = renderDocsList(state.docs)
 
   main.innerHTML =
@@ -228,6 +228,14 @@ async function home() {
     '</form>' +
     renderIgnoreChips(ig.personal, true) +
     (ig.global_words.length ? '<div class="global-ignore"><small class="field-hint">Pengecualian global dari admin:</small>' + renderIgnoreChips(ig.global_words, false) + '</div>' : '') +
+    '</section>' +
+    '<section class="panel ignore-panel">' +
+    '<div class="panel-head"><h3>Memori Pembelajaran AI</h3><small>' + lrn.global_patterns + ' statistik global</small></div>' +
+    '<div class="row item">' +
+    '<div class="doc-meta"><strong>' + lrn.collocations + ' pola frasa · ' + lrn.snippets + ' contoh kalimat pribadi</strong>' +
+    '<small>Dipakai otomatis oleh AI untuk memahami gaya & kolokasi naskah Anda.</small></div>' +
+    btn('reset_learning', 'Reset memori pribadi', 'danger') +
+    '</div>' +
     '</section>' +
     '</div>'
 
@@ -628,6 +636,13 @@ document.onclick = e => {
         note('Kata dihapus dari kamus pengecualian.')
         if ($('#add_ignore_global')) return settings()
         return home()
+      case 'reset_learning':
+        if (confirm('Hapus seluruh pola frasa dan contoh kalimat pembelajaran pribadi Anda?')) {
+          await api('reset_learning')
+          note('Memori pembelajaran pribadi direset.')
+          return home()
+        }
+        return
       case 'download':
         if (doc.changes.some(x => !x.status) && !confirm('Masih ada saran tertunda. Unduh hanya dengan koreksi yang disetujui?')) return
         const track = $('#track-changes') && $('#track-changes').checked ? 1 : 0

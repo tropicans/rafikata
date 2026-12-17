@@ -293,5 +293,22 @@ with app.app_context():
     assert db().execute("select count(*) as c from user_collocations where owner=%s", (uid_row['id'],)).fetchone()['c'] > 0
     assert db().execute("select count(*) as c from user_corpus where owner=%s", (uid_row['id'],)).fetchone()['c'] > 0
 
+# Phase 6: Hybrid Retrieval, Phrase Fixes (2-3 words), & Learning UI APIs (LRN-04..LRN-06)
+with app.app_context():
+    ctx_u = app_module.retrieve_learning_context(db(), uid_row['id'], ['Tim mencatat resiko pengiriman.'])
+    assert 'Preferred fixes:' in ctx_u and 'User common phrases:' in ctx_u and 'User reference lines:' in ctx_u
+
+# LRN-05: 2-3 word phrase fix ('di kirim' -> 'dikirim') accepted by wordfile.check()
+with patch('wordfile.ask', return_value=[{'p': 0, 'old': 'di kirim', 'new': 'dikirim'}]):
+    phrase_fixes = wordfile.check(['Surat sudah di kirim kemarin.'], {'url': endpoint_base, 'model': 'test-model', 'key': 'k'}, learned_context=ctx_u)
+assert len(phrase_fixes) == 1 and phrase_fixes[0]['old'] == 'di kirim' and phrase_fixes[0]['new'] == 'dikirim'
+
+# LRN-06: learning_stats & reset_learning
+st_lrn = post('learning_stats')
+assert st_lrn['collocations'] > 0 and st_lrn['snippets'] > 0 and st_lrn['global_patterns'] > 0
+post('reset_learning')
+st_lrn2 = post('learning_stats')
+assert st_lrn2['collocations'] == 0 and st_lrn2['snippets'] == 0
+
 server.shutdown()
-print('OK: Google login, admin panel, AI model query, DOCX, Phase 1-5')
+print('OK: Google login, admin panel, AI model query, DOCX, Phase 1-6')

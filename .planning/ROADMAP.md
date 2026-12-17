@@ -8,7 +8,7 @@ Milestone **v1.2 Adaptive Learning & Phrase RAG** membuat RafiKata belajar secar
 
 - ✅ **v1.0 Baseline** - Fondasi aplikasi Flask, Google OAuth, parsing `.docx`, dan review berdampingan (shipped prior to GSD tracking)
 - ✅ **v1.1 Enhancements** - Phases 1–4 (shipped 2026-12-17)
-- 🚧 **v1.2 Adaptive Learning & Phrase RAG** - Phases 5–6 (in progress)
+- ✅ **v1.2 Adaptive Learning & Phrase RAG** - Phases 5–6 (shipped 2026-12-17)
 
 ## Phases
 
@@ -26,8 +26,8 @@ Milestone **v1.2 Adaptive Learning & Phrase RAG** membuat RafiKata belajar secar
 
 **Milestone Goal:** Membuat RafiKata belajar secara otomatis dari dokumen yang terus diunggah dan keputusan review pengguna menggunakan Hybrid SQL + `pg_trgm` di PostgreSQL 18, dengan isolasi privasi per pengguna dan statistik kata anonim global, serta mendukung koreksi pasangan/frasa kata (2–3 kata).
 
-- [ ] **Phase 5: Memori Pembelajaran & Ekstraksi Korpus** - Aktivasi `pg_trgm`, skema memori pembelajaran PostgreSQL 18, perekaman statistik `/api/save`, serta ekstraksi kolokasi dan korpus kalimat per pengguna
-- [ ] **Phase 6: Retrieval Hybrid, Koreksi Frasa & Kontrol UI** - Retrieval hybrid *top-K* untuk *in-context learning* AI, dukungan koreksi frasa 2–3 kata di `wordfile.py`, serta ringkasan dan reset memori di UI
+- [x] **Phase 5: Memori Pembelajaran & Ekstraksi Korpus** - Aktivasi `pg_trgm`, skema memori pembelajaran PostgreSQL 18, perekaman statistik `/api/save`, serta ekstraksi kolokasi dan korpus kalimat per pengguna
+- [x] **Phase 6: Retrieval Hybrid, Koreksi Frasa & Kontrol UI** - Retrieval hybrid *top-K* untuk *in-context learning* AI, dukungan koreksi frasa 2–3 kata di `wordfile.py`, serta ringkasan dan reset memori di UI
 
 ## Phase Details
 
@@ -63,5 +63,5 @@ Phases execute in numeric order: 5 → 6
 | 2. Keamanan Konfigurasi & Validasi Input | v1.1 | 1/1 | Complete | 2026-12-17 |
 | 3. Keandalan Pemrosesan AI & Ekspor Aman | v1.1 | 1/1 | Complete | 2026-12-17 |
 | 4. Peningkatan UX Review, Kamus Pengecualian & Ekspor | v1.1 | 1/1 | Complete | 2026-12-17 |
-| 5. Memori Pembelajaran & Ekstraksi Korpus | v1.2 | 0/TBD | Not started | - |
-| 6. Retrieval Hybrid, Koreksi Frasa & Kontrol UI | v1.2 | 0/TBD | Not started | - |
+| 5. Memori Pembelajaran & Ekstraksi Korpus | v1.2 | 1/1 | Complete | 2026-12-17 |
+| 6. Retrieval Hybrid, Koreksi Frasa & Kontrol UI | v1.2 | 1/1 | Complete | 2026-12-17 |

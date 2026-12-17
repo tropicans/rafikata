@@ -134,6 +134,41 @@ def update_correction_stats(conn, old_word, new_word, acc_delta, rej_delta):
     )
 
 
+def retrieve_learning_context(conn, uid, lines):
+    query = ' '.join(' '.join(lines).split())[:500]
+    parts = []
+    preferred = conn.execute(
+        'select old_word, new_word from correction_stats '
+        'where accepted_count > rejected_count '
+        'order by (accepted_count - rejected_count) desc, updated_at desc limit 10'
+    ).fetchall()
+    if preferred:
+        parts.append('Preferred fixes: ' + '; '.join(f"{r['old_word']}->{r['new_word']}" for r in preferred))
+    rejected = conn.execute(
+        'select old_word, new_word from correction_stats '
+        'where rejected_count >= 2 and rejected_count > accepted_count '
+        'order by (rejected_count - accepted_count) desc, updated_at desc limit 10'
+    ).fetchall()
+    if rejected:
+        parts.append('Frequently rejected (avoid): ' + '; '.join(f"{r['old_word']}->{r['new_word']}" for r in rejected))
+    if query:
+        colls = conn.execute(
+            'select phrase from user_collocations where owner=%s '
+            'order by similarity(phrase, %s) desc, freq desc limit 8',
+            (uid, query),
+        ).fetchall()
+        if colls:
+            parts.append('User common phrases: ' + ', '.join(r['phrase'] for r in colls))
+        snips = conn.execute(
+            'select snippet from user_corpus where owner=%s '
+            'order by similarity(snippet, %s) desc, id desc limit 4',
+            (uid, query),
+        ).fetchall()
+        if snips:
+            parts.append('User reference lines:\n' + '\n'.join('- ' + r['snippet'] for r in snips))
+    return '\n'.join(parts)
+
+
 def get_ignore_words(conn, uid):
     rows = conn.execute(
         'select word from ignore_words where owner is null or owner=%s',
@@ -496,6 +531,16 @@ def api(action):
                         (k, v),
                     )
             return {}
+    if action == 'learning_stats':
+        colls = one('select count(*) as c from user_collocations where owner=%s', uid)['c']
+        snips = one('select count(*) as c from user_corpus where owner=%s', uid)['c']
+        globs = one('select count(*) as c from correction_stats where accepted_count > 0 or rejected_count > 0')['c']
+        return dict(collocations=colls, snippets=snips, global_patterns=globs)
+    if action == 'reset_learning':
+        with db().transaction():
+            db().execute('delete from user_collocations where owner=%s', (uid,))
+            db().execute('delete from user_corpus where owner=%s', (uid,))
+        return {}
     if action == 'list_ignore':
         personal = [
             dict(r) for r in db().execute(
@@ -583,6 +628,7 @@ def api(action):
             return ident
 
         ignore_words = get_ignore_words(db(), uid)
+        learned_ctx = retrieve_learning_context(db(), uid, lines) if cfg else ''
 
         if cfg and f.get('async') == '1':
             job_id = secrets.token_hex(16)
@@ -601,7 +647,7 @@ def api(action):
                                 (done, total, job_id),
                             )
 
-                        changes = wordfile.check(lines, cfg, progress_cb=on_progress, ignore_words=ignore_words)
+                        changes = wordfile.check(lines, cfg, progress_cb=on_progress, ignore_words=ignore_words, learned_context=learned_ctx)
                         doc_id = save_doc(conn, name, raw, changes, 'AI')
                         conn.execute(
                             'update jobs set status=%s, doc_id=%s, done_batches=%s, updated_at=now() where id=%s',
@@ -622,7 +668,7 @@ def api(action):
             return dict(job_id=job_id)
 
         try:
-            changes = wordfile.check(lines, cfg, ignore_words=ignore_words)
+            changes = wordfile.check(lines, cfg, ignore_words=ignore_words, learned_context=learned_ctx)
         except Exception as exc:
             logger.warning('AI check failed for user %s: %s', uid, type(exc).__name__)
             return dict(error='Pemeriksaan AI gagal. Periksa endpoint Chat Completions, model, API key, dan respons JSON.')
