@@ -43,6 +43,12 @@ def google_login_as(email, name='Tester', verified=True):
         return c.get('/auth/google/callback', query_string={'code': 'abc', 'state': state})
 
 
+# Behind Cloudflare Tunnel (CF-Visitor: {"scheme":"https"}), redirect_uri must use https://
+r_cf = c.get('/auth/google', headers={'Host': 'rafikata.yudhiar.fun', 'CF-Visitor': '{"scheme":"https"}'})
+assert r_cf.status_code == 302
+cf_redirect = parse_qs(urlparse(r_cf.headers['Location']).query)['redirect_uri'][0]
+assert cf_redirect == 'https://rafikata.yudhiar.fun/auth/google/callback', cf_redirect
+
 # Unregistered user cannot log in
 r_unreg = google_login_as('stranger@gmail.com')
 assert r_unreg.status_code == 302 and 'auth_error=unregistered' in r_unreg.headers['Location']

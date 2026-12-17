@@ -113,6 +113,20 @@ def index():
     return app.send_static_file('index.html')
 
 
+def google_redirect_uri():
+    """Return the Google OAuth callback URL, honoring proxy HTTPS headers."""
+    forwarded_proto = request.headers.get('X-Forwarded-Proto', '').lower().split(',')[0].strip()
+    cf_visitor = request.headers.get('CF-Visitor', '')
+    cf_https = False
+    if cf_visitor:
+        try:
+            cf_https = str(json.loads(cf_visitor).get('scheme', '')).lower() == 'https'
+        except (ValueError, TypeError, AttributeError):
+            cf_https = '"https"' in cf_visitor.lower()
+    scheme = 'https' if (request.is_secure or forwarded_proto == 'https' or cf_https) else request.scheme
+    return url_for('google_callback', _external=True, _scheme=scheme)
+
+
 @app.get('/auth/google')
 def google_login():
     client_id, client_secret = google_creds()
@@ -120,7 +134,7 @@ def google_login():
         return redirect('/?' + urlencode({'auth_error': 'config'}))
     state = secrets.token_urlsafe(24)
     session['oauth_state'] = state
-    redirect_uri = url_for('google_callback', _external=True)
+    redirect_uri = google_redirect_uri()
     params = urlencode({
         'client_id': client_id,
         'redirect_uri': redirect_uri,
@@ -145,7 +159,7 @@ def google_callback():
     client_id, client_secret = google_creds()
     if not client_id or not client_secret:
         return redirect('/?' + urlencode({'auth_error': 'config'}))
-    redirect_uri = url_for('google_callback', _external=True)
+    redirect_uri = google_redirect_uri()
     try:
         resp = http_requests.post(
             GOOGLE_TOKEN_URL,
