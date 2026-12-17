@@ -550,6 +550,10 @@ form button.primary {
   color: var(--ink-muted);
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .loading-banner {
   display: flex;
   align-items: center;
