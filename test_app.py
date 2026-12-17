@@ -103,9 +103,11 @@ class Mock(BaseHTTPRequestHandler):
         assert self.headers['Authorization'] == 'Bearer test_secret'
         body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         assert body['model'] == 'test-model'
+        assert body['temperature'] == 0
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(json.dumps({'choices': [{'message': {'content': json.dumps({'fixes': [dict(p=1, old='Sya', new='Saya')]})}}]}).encode())
+        payload = json.dumps({'fixes': [dict(p=1, old='Sya', new='Saya'), dict(p='bad', old='x', new='y'), {'old': 'missing_p'}]})
+        self.wfile.write(json.dumps({'choices': [{'message': {'content': 'Here is JSON:\n```json\n' + payload + '\n```'}}]}).encode())
 
 
 server = HTTPServer(('127.0.0.1', 0), Mock)
