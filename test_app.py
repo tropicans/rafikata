@@ -144,5 +144,21 @@ for act in ['open', 'download', 'delete', 'save']:
 ai = post('upload', sample=1, host='127.0.0.1')
 assert len(post('open', **ai)['changes']) == 1
 
+# Phase 1: ConnectionPool, v1.1 schema objects, and per-user document quota pruning
+import app as app_module
+assert app_module.pool.max_size == 10
+with app.app_context():
+    cols = {r['column_name'] for r in db().execute("select column_name from information_schema.columns where table_name='docs'")}
+    assert 'created_at' in cols
+    idxs = {r['indexname'] for r in db().execute("select indexname from pg_indexes where tablename in ('docs','ignore_words','jobs')")}
+    assert {'idx_docs_owner_seq', 'idx_ignore_words_global', 'idx_ignore_words_user', 'idx_jobs_owner_created'} <= idxs
+
+with patch.object(app_module, 'MAX_DOCS_PER_USER', 2):
+    d1 = post('upload', sample=1, host='127.0.0.1')['id']
+    d2 = post('upload', sample=1, host='127.0.0.1')['id']
+    d3 = post('upload', sample=1, host='127.0.0.1')['id']
+    user_doc_ids = [d['id'] for d in post('state')['docs']]
+    assert len(user_doc_ids) == 2 and d3 in user_doc_ids and d2 in user_doc_ids and d1 not in user_doc_ids
+
 server.shutdown()
-print('OK: Google login, admin panel, AI model query, DOCX')
+print('OK: Google login, admin panel, AI model query, DOCX, Phase 1 DB/quota')
