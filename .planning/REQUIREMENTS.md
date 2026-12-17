@@ -7,9 +7,9 @@
 
 ### Memori Pembelajaran & Skema PostgreSQL
 
-- [ ] **LRN-01**: Ekstensi `pg_trgm` diaktifkan di PostgreSQL 18 bersama tabel `correction_stats` (statistik global anonim `old -> new`), `user_collocations` (pola kolokasi 2–3 kata per pengguna), dan `user_corpus` (potongan kalimat bersih per pengguna dengan indeks GIN `gin_trgm_ops`).
-- [ ] **LRN-02**: Setiap keputusan review pada `/api/save` (`yes`, `no`, atau edit manual) memperbarui `correction_stats` secara inkremental sehingga sistem mengenali koreksi yang sering disetujui maupun yang sering ditolak.
-- [ ] **LRN-03**: Saat dokumen diunggah atau selesai ditinjau, sistem mengekstrak pola kolokasi (*n-gram* 2–3 kata) dan potongan kalimat bersih milik `owner` ke `user_collocations` dan `user_corpus` dengan batas retensi per pengguna.
+- [x] **LRN-01**: Ekstensi `pg_trgm` diaktifkan di PostgreSQL 18 bersama tabel `correction_stats` (statistik global anonim `old -> new`), `user_collocations` (pola kolokasi 2–3 kata per pengguna), dan `user_corpus` (potongan kalimat bersih per pengguna dengan indeks GIN `gin_trgm_ops`).
+- [x] **LRN-02**: Setiap keputusan review pada `/api/save` (`yes`, `no`, atau edit manual) memperbarui `correction_stats` secara inkremental sehingga sistem mengenali koreksi yang sering disetujui maupun yang sering ditolak.
+- [x] **LRN-03**: Saat dokumen diunggah atau selesai ditinjau, sistem mengekstrak pola kolokasi (*n-gram* 2–3 kata) dan potongan kalimat bersih milik `owner` ke `user_collocations` dan `user_corpus` dengan batas retensi per pengguna.
 
 ### Retrieval Hybrid & Koreksi Frasa
 
@@ -34,9 +34,9 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| LRN-01 | Phase 5 | Pending |
-| LRN-02 | Phase 5 | Pending |
-| LRN-03 | Phase 5 | Pending |
+| LRN-01 | Phase 5 | Complete |
+| LRN-02 | Phase 5 | Complete |
+| LRN-03 | Phase 5 | Complete |
 | LRN-04 | Phase 6 | Pending |
 | LRN-05 | Phase 6 | Pending |
 | LRN-06 | Phase 6 | Pending |

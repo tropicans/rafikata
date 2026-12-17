@@ -280,3 +280,29 @@ def check(lines, cfg, progress_cb=None, ignore_words=None):
             out.append(c)
             prev=(c['p'],c['a']+len(c['old']))
     return out
+
+
+def extract_collocations(lines, max_phrases=80):
+    counts = {}
+    for line in lines:
+        tokens = [t for t in re.findall(r"[a-zA-Z\u00C0-\u024F0-9'-]+", line.lower()) if len(t) > 1 or t.isalpha()]
+        for n in (2, 3):
+            for i in range(len(tokens) - n + 1):
+                phrase = ' '.join(tokens[i:i + n])
+                if len(phrase) <= 120:
+                    counts[phrase] = counts.get(phrase, 0) + 1
+    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    return ranked[:max_phrases]
+
+
+def extract_corpus_snippets(lines, max_snippets=30):
+    out = []
+    seen = set()
+    for line in lines:
+        clean = ' '.join(line.split())
+        if 20 <= len(clean) <= 400 and clean not in seen:
+            seen.add(clean)
+            out.append(clean)
+            if len(out) >= max_snippets:
+                break
+    return out

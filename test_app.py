@@ -11,7 +11,7 @@ os.environ['GOOGLE_CLIENT_SECRET'] = 'test-client-secret'
 from app import app, db, wordfile
 
 with app.app_context():
-    db().execute('truncate docs, users, settings, ignore_words, jobs restart identity cascade')
+    db().execute('truncate docs, users, settings, ignore_words, jobs, correction_stats, user_collocations, user_corpus restart identity cascade')
     db().execute("insert into users(name, email, is_admin) values('admin@example.com', 'admin@example.com', true)")
 
 c = app.test_client()
@@ -276,5 +276,22 @@ assert '<w:del ' in doc_xml and '<w:ins ' in doc_xml and 'Aku' in doc_xml
 st_u = post('state')
 assert st_u['docs'][0]['created_at'] and 'total' in st_u['docs'][0] and 'approved' in st_u['docs'][0]
 
+# Phase 5: Learning Memory & Corpus Extraction (LRN-01..LRN-03)
+with app.app_context():
+    ext = db().execute("select extname from pg_extension where extname='pg_trgm'").fetchone()
+    assert ext is not None, 'pg_trgm extension must be enabled'
+    idxs5 = {r['indexname'] for r in db().execute("select indexname from pg_indexes where tablename in ('correction_stats','user_collocations','user_corpus')")}
+    assert {'idx_user_collocations_trgm', 'idx_user_corpus_trgm', 'idx_correction_stats_old'} <= idxs5
+    cs_row = db().execute("select accepted_count, rejected_count from correction_stats where old_word='sya' and new_word='aku'").fetchone()
+    assert cs_row and cs_row['accepted_count'] >= 1
+    # Undo ('') decrements accepted_count
+    post('save', id=ig_doc_id, statuses=json.dumps(['', 'yes']))
+    cs_row2 = db().execute("select accepted_count from correction_stats where old_word='sya' and new_word='aku'").fetchone()
+    assert cs_row2['accepted_count'] == cs_row['accepted_count'] - 1
+    # User collocations & corpus populated for user@gmail.com only
+    uid_row = db().execute("select id from users where email='user@gmail.com'").fetchone()
+    assert db().execute("select count(*) as c from user_collocations where owner=%s", (uid_row['id'],)).fetchone()['c'] > 0
+    assert db().execute("select count(*) as c from user_corpus where owner=%s", (uid_row['id'],)).fetchone()['c'] > 0
+
 server.shutdown()
-print('OK: Google login, admin panel, AI model query, DOCX, Phase 1-4')
+print('OK: Google login, admin panel, AI model query, DOCX, Phase 1-5')
