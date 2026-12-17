@@ -2,75 +2,66 @@
 
 ## Overview
 
-Milestone v1.1 Enhancements meningkatkan keandalan pemrosesan AI untuk dokumen besar, memperkuat keamanan konfigurasi dan sesi, mengoptimalkan koneksi serta skema PostgreSQL, dan memperkaya pengalaman review dokumen di RafiKata. Perjalanan dimulai dari fondasi database dan kontrol retensi, dilanjutkan dengan penguatan keamanan input/konfigurasi, pemrosesan AI asinkron yang tahan gangguan serta ekspor aman, dan diakhiri dengan fitur UX review, kamus pengecualian, *Track Changes*, serta pencarian riwayat.
+Milestone **v1.2 Adaptive Learning & Phrase RAG** membuat RafiKata belajar secara otomatis dari dokumen yang diunggah dan keputusan review pengguna menggunakan Hybrid SQL + `pg_trgm` di PostgreSQL 18, dengan isolasi privasi per pengguna, statistik kata anonim global, dukungan koreksi frasa 2–3 kata, serta kontrol transparansi di UI.
+
+## Milestones
+
+- ✅ **v1.0 Baseline** - Fondasi aplikasi Flask, Google OAuth, parsing `.docx`, dan review berdampingan (shipped prior to GSD tracking)
+- ✅ **v1.1 Enhancements** - Phases 1–4 (shipped 2026-12-17)
+- 🚧 **v1.2 Adaptive Learning & Phrase RAG** - Phases 5–6 (in progress)
 
 ## Phases
 
-**Phase Numbering:**
-- Integer phases (1, 2, 3, 4): Planned milestone work
-- Decimal phases (e.g., 2.1): Urgent insertions (marked with INSERTED)
+<details>
+<summary>✅ v1.1 Enhancements (Phases 1–4) - SHIPPED 2026-12-17</summary>
 
 - [x] **Phase 1: Fondasi Database & Kontrol Retensi** - Connection pooling PostgreSQL, migrasi skema/index v1.1, dan kuota dokumen per pengguna
 - [x] **Phase 2: Keamanan Konfigurasi & Validasi Input** - Masking API key admin, hardening session cookie, validasi magic bytes DOCX, dan proteksi URL endpoint AI
 - [x] **Phase 3: Keandalan Pemrosesan AI & Ekspor Aman** - Pemrosesan AI asinkron dengan progres batch, retry/backoff, logging terstruktur, dan validasi offset ekspor aman
 - [x] **Phase 4: Peningkatan UX Review, Kamus Pengecualian & Ekspor** - Edit saran inline, aksi massal per kata, Ignore List, ekspor Track Changes, serta metadata dan pencarian riwayat
 
+</details>
+
+### 🚧 v1.2 Adaptive Learning & Phrase RAG (In Progress)
+
+**Milestone Goal:** Membuat RafiKata belajar secara otomatis dari dokumen yang terus diunggah dan keputusan review pengguna menggunakan Hybrid SQL + `pg_trgm` di PostgreSQL 18, dengan isolasi privasi per pengguna dan statistik kata anonim global, serta mendukung koreksi pasangan/frasa kata (2–3 kata).
+
+- [ ] **Phase 5: Memori Pembelajaran & Ekstraksi Korpus** - Aktivasi `pg_trgm`, skema memori pembelajaran PostgreSQL 18, perekaman statistik `/api/save`, serta ekstraksi kolokasi dan korpus kalimat per pengguna
+- [ ] **Phase 6: Retrieval Hybrid, Koreksi Frasa & Kontrol UI** - Retrieval hybrid *top-K* untuk *in-context learning* AI, dukungan koreksi frasa 2–3 kata di `wordfile.py`, serta ringkasan dan reset memori di UI
+
 ## Phase Details
 
-### Phase 1: Fondasi Database & Kontrol Retensi
-**Goal**: Koneksi PostgreSQL efisien melalui connection pooling, skema mendukung seluruh fitur v1.1, dan penyimpanan dokumen tetap terkendali.
-**Depends on**: Nothing (first phase)
-**Requirements**: DB-01, DB-02, DB-03
+### Phase 5: Memori Pembelajaran & Ekstraksi Korpus
+**Goal**: Fondasi memori pembelajaran PostgreSQL 18 aktif dan sistem otomatis merekam statistik koreksi global anonim serta korpus kalimat dan kolokasi milik pengguna dari aktivitas review dan unggahan dokumen.
+**Depends on**: Phase 4
+**Requirements**: LRN-01, LRN-02, LRN-03
 **Success Criteria** (what must be TRUE):
-  1. Aplikasi melayani request secara konkuren menggunakan `psycopg_pool.ConnectionPool` tanpa membuka koneksi PostgreSQL baru per request.
-  2. Skema PostgreSQL memiliki index `docs(owner, seq desc)`, kolom `created_at` pada `docs`, tabel `ignore_words`, serta struktur tracking job pemeriksaan.
-  3. Pengunggahan dokumen baru menegakkan batas kuota per pengguna dengan membersihkan dokumen tertua/terlampaui sehingga penyimpanan `bytea` terkendali.
+  1. Ekstensi `pg_trgm` aktif di PostgreSQL 18 bersama tabel `correction_stats` (statistik global anonim `old -> new`), `user_collocations` (pola kolokasi 2–3 kata per pengguna), dan `user_corpus` (potongan kalimat bersih per pengguna dengan indeks GIN `gin_trgm_ops`).
+  2. Setiap keputusan review pada `/api/save` (`yes`, `no`, atau edit manual) memperbarui `correction_stats` secara inkremental sehingga koreksi yang sering disetujui maupun yang sering ditolak tercatat akurat.
+  3. Saat dokumen diunggah atau selesai ditinjau, sistem mengekstrak pola kolokasi (*n-gram* 2–3 kata) dan potongan kalimat bersih milik `owner` ke `user_collocations` dan `user_corpus` dengan batas retensi per pengguna yang terjaga.
 **Plans**: TBD
 
-### Phase 2: Keamanan Konfigurasi & Validasi Input
-**Goal**: Kredensial AI, sesi pengguna, berkas unggahan, dan panggilan endpoint AI terlindungi dari kebocoran serta penyalahgunaan input.
-**Depends on**: Phase 1
-**Requirements**: SEC-01, SEC-02, SEC-03, SEC-04
+### Phase 6: Retrieval Hybrid, Koreksi Frasa & Kontrol UI
+**Goal**: Pemeriksaan AI memanfaatkan memori pembelajaran pribadi dan statistik global melalui retrieval hybrid, mendukung koreksi frasa 2–3 kata secara aman, dan pengguna dapat memantau serta mereset memori pribadinya di UI.
+**Depends on**: Phase 5
+**Requirements**: LRN-04, LRN-05, LRN-06
 **Success Criteria** (what must be TRUE):
-  1. Endpoint `admin_data` mengembalikan `ai_api_key` dalam bentuk tersamar (masked), dan `save_ai` hanya memperbarui key di database bila admin mengirim nilai baru.
-  2. Cookie sesi Flask mengaktifkan `SESSION_COOKIE_HTTPONLY=True` dan `SESSION_COOKIE_SECURE` secara adaptif saat request datang melalui HTTPS/proxy.
-  3. Endpoint `upload` menolak berkas non-ZIP yang hanya berganti ekstensi `.docx` dengan memvalidasi *magic bytes* `PK\x03\x04`.
-  4. Endpoint `query_models` dan `save_ai` menolak URL endpoint AI dengan skema non-HTTP(S) atau host metadata cloud internal (mis. `169.254.169.254`), sambil tetap mengizinkan endpoint lokal sah seperti `host.docker.internal` dan `127.0.0.1`.
-**Plans**: TBD
-
-### Phase 3: Keandalan Pemrosesan AI & Ekspor Aman
-**Goal**: Pemeriksaan dokumen besar berjalan asinkron tanpa timeout HTTP, tahan terhadap error sementara AI, memiliki logging aman, dan ekspor `.docx` bebas crash.
-**Depends on**: Phase 1
-**Requirements**: REL-01, REL-02, REL-03, REL-04
-**Success Criteria** (what must be TRUE):
-  1. Pengguna dapat mengunggah dokumen besar dan memantau progres pemeriksaan AI per batch melalui polling UI tanpa memicu timeout HTTP.
-  2. Pemanggilan endpoint AI (`ask()`) otomatis melakukan retry dengan exponential backoff untuk error sementara (`429`, `502`, `503`, timeout/koneksi).
-  3. Error penting (OAuth callback, `query_models`, `upload`/AI check, `export`) tercatat di server menggunakan `logging` terstruktur tanpa membocorkan kredensial.
-  4. Fungsi `wordfile.export()` menggunakan validasi offset eksplisit yang aman dan mengembalikan error terkendali jika terjadi ketidakcocokan.
-**Plans**: TBD
-**UI hint**: yes
-
-### Phase 4: Peningkatan UX Review, Kamus Pengecualian & Ekspor
-**Goal**: Pengguna memiliki kontrol penuh saat meninjau koreksi kata, mengelola pengecualian, mengekspor *Track Changes*, dan mencari riwayat dokumen.
-**Depends on**: Phase 1, Phase 3
-**Requirements**: UX-01, UX-02, UX-03, UX-04, UX-05
-**Success Criteria** (what must be TRUE):
-  1. Pengguna dapat menyunting teks saran perbaikan (`new`) secara inline di panel review sebelum menyetujuinya.
-  2. Pengguna dapat menyetujui atau mengabaikan seluruh kemunculan kata yang sama (`old` -> `new`) dalam satu dokumen dengan satu aksi.
-  3. Pengguna dapat menambahkan kata ke kamus pengecualian (*Ignore List*) per pengguna (dan admin untuk daftar global) sehingga kata tersebut tidak ditandai lagi pada pemeriksaan berikutnya.
-  4. Pengguna dapat mengunduh hasil `.docx` dalam mode penggantian langsung atau mode *Track Changes* Word (`<w:ins>` / `<w:del>`).
-  5. Riwayat dokumen di beranda menampilkan waktu unggah (`created_at`) serta ringkasan jumlah saran/disetujui, dan menyediakan kotak pencarian/filter yang berfungsi.
+  1. Pemeriksaan dokumen mengambil *top-K* contoh kalimat relevan milik `owner` (via `pg_trgm`), pola kolokasi pengguna, serta preferensi `correction_stats` global dan menyuntikkannya ke prompt AI tanpa membocorkan data pengguna lain.
+  2. Prompt dan validasi di `wordfile.py` mendeteksi serta mengoreksi pasangan/frasa kata 2–3 kata (mis. gabungan/pemisahan kata dan kolokasi) sambil tetap menolak penulisan ulang kalimat bebas.
+  3. Halaman pengguna menampilkan ringkasan memori pembelajaran pribadi (jumlah pola kolokasi dan contoh kalimat tersimpan) serta tombol reset yang menghapus memori pembelajaran milik pengguna tersebut.
 **Plans**: TBD
 **UI hint**: yes
 
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4
+Phases execute in numeric order: 5 → 6
 
-| Phase | Plans Complete | Status | Completed |
-|-------|----------------|--------|-----------|
-| 1. Fondasi Database & Kontrol Retensi | 1/1 | Complete | 2026-12-17 |
-| 2. Keamanan Konfigurasi & Validasi Input | 1/1 | Complete | 2026-12-17 |
-| 3. Keandalan Pemrosesan AI & Ekspor Aman | 1/1 | Complete | 2026-12-17 |
-| 4. Peningkatan UX Review, Kamus Pengecualian & Ekspor | 1/1 | Complete | 2026-12-17 |
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 1. Fondasi Database & Kontrol Retensi | v1.1 | 1/1 | Complete | 2026-12-17 |
+| 2. Keamanan Konfigurasi & Validasi Input | v1.1 | 1/1 | Complete | 2026-12-17 |
+| 3. Keandalan Pemrosesan AI & Ekspor Aman | v1.1 | 1/1 | Complete | 2026-12-17 |
+| 4. Peningkatan UX Review, Kamus Pengecualian & Ekspor | v1.1 | 1/1 | Complete | 2026-12-17 |
+| 5. Memori Pembelajaran & Ekstraksi Korpus | v1.2 | 0/TBD | Not started | - |
+| 6. Retrieval Hybrid, Koreksi Frasa & Kontrol UI | v1.2 | 0/TBD | Not started | - |

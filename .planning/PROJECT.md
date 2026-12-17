@@ -8,15 +8,16 @@ RafiKata adalah aplikasi web pemeriksa ejaan dokumen Word (`.docx`) dwibahasa (B
 
 Menjaga naskah Word tetap rapi dan bebas typo dengan alur review kata demi kata yang cepat, akurat, dan aman tanpa merusak format asli dokumen `.docx`.
 
-## Current Milestone: v1.1 Enhancements
+## Current Milestone: v1.2 Adaptive Learning & Phrase RAG
 
-**Goal:** Meningkatkan keandalan pemrosesan AI untuk dokumen besar, memperkuat keamanan konfigurasi & sesi, memperkaya UX review dokumen (edit inline, aksi massal per kata, kamus pengecualian, ekspor Track Changes, pencarian riwayat), serta mengoptimalkan koneksi dan skema PostgreSQL.
+**Goal:** Membuat RafiKata belajar secara otomatis dari dokumen yang terus diunggah dan keputusan review pengguna menggunakan Hybrid SQL + `pg_trgm` di PostgreSQL 18, dengan isolasi privasi per pengguna dan statistik kata anonim global, serta mendukung koreksi pasangan/frasa kata (2–3 kata).
 
 **Target features:**
-- Pemrosesan AI asinkron dengan progres batch, retry/backoff, logging terstruktur, dan validasi export aman
-- Masking API key di Panel Admin, hardening session cookie, validasi magic bytes DOCX, dan proteksi URL endpoint AI
-- Edit saran manual inline, setujui/abaikan semua kata yang sama, kamus pengecualian (*Ignore List*), opsi ekspor *Track Changes* Word, dan metadata + pencarian riwayat dokumen
-- Connection pooling PostgreSQL (`psycopg_pool`), index & migrasi skema, serta kontrol kuota/retensi dokumen
+- Skema pembelajaran PostgreSQL 18 (`pg_trgm`, `correction_stats` global anonim, `user_collocations` & `user_corpus` per pengguna)
+- Perekaman sinyal pembelajaran otomatis dari keputusan `save` dan isi dokumen yang diunggah
+- Retrieval hybrid (*top-K* `pg_trgm` + statistik) yang disuntikkan ke prompt AI (*in-context learning*)
+- Perluasan validasi & prompt `wordfile.py` untuk koreksi pasangan/frasa kata (2–3 kata)
+- Ringkasan & kontrol memori pembelajaran pribadi di UI
 
 ## Requirements
 
@@ -27,6 +28,10 @@ Menjaga naskah Word tetap rapi dan bebas typo dengan alur review kata demi kata 
 - ✓ Pemeriksaan ejaan via endpoint OpenAI-compatible atau kamus lokal terbatas — v1.0
 - ✓ Antarmuka review berdampingan dengan pintasan keyboard dan ekspor `.docx` — v1.0
 - ✓ Panel Admin untuk manajemen pengguna Google dan konfigurasi AI (termasuk query `/models`) — v1.0
+- ✓ Connection pooling (`psycopg_pool`), skema v1.1, dan kontrol kuota dokumen — v1.1
+- ✓ Masking API key admin, cookie `HttpOnly`/`Secure` adaptif, magic bytes `.docx`, dan proteksi endpoint AI — v1.1
+- ✓ Pemrosesan AI asinkron, retry/backoff, logging terstruktur, dan validasi ekspor aman — v1.1
+- ✓ Edit saran inline, aksi massal per kata, Ignore List, ekspor Track Changes, dan pencarian riwayat — v1.1
 
 ### Active
 

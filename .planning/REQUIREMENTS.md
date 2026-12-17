@@ -1,67 +1,45 @@
-# Requirements: RafiKata v1.1 Enhancements
+# Requirements: RafiKata v1.2 Adaptive Learning & Phrase RAG
 
 **Defined:** 2026-12-17
 **Core Value:** Menjaga naskah Word tetap rapi dan bebas typo dengan alur review kata demi kata yang cepat, akurat, dan aman tanpa merusak format asli dokumen `.docx`.
 
-## v1.1 Requirements
+## v1.2 Requirements
 
-### Keandalan & Performa AI
+### Memori Pembelajaran & Skema PostgreSQL
 
-- [x] **REL-01**: Pemeriksaan AI pada dokumen berjalan asinkron di background dengan tracking progres per batch dan polling dari UI agar dokumen besar tidak memicu timeout HTTP.
-- [x] **REL-02**: Pemanggilan endpoint AI (`ask()`) menerapkan retry dengan exponential backoff untuk error sementara (`429`, `502`, `503`, timeout/koneksi).
-- [x] **REL-03**: Server mencatat error penting (OAuth callback, `query_models`, `upload`/AI check, `export`) menggunakan `logging` terstruktur tanpa membocorkan kredensial.
-- [x] **REL-04**: Fungsi `wordfile.export()` mengganti `assert` dengan validasi offset eksplisit yang aman dan mengembalikan error terkendali jika terjadi ketidakcocokan.
+- [ ] **LRN-01**: Ekstensi `pg_trgm` diaktifkan di PostgreSQL 18 bersama tabel `correction_stats` (statistik global anonim `old -> new`), `user_collocations` (pola kolokasi 2–3 kata per pengguna), dan `user_corpus` (potongan kalimat bersih per pengguna dengan indeks GIN `gin_trgm_ops`).
+- [ ] **LRN-02**: Setiap keputusan review pada `/api/save` (`yes`, `no`, atau edit manual) memperbarui `correction_stats` secara inkremental sehingga sistem mengenali koreksi yang sering disetujui maupun yang sering ditolak.
+- [ ] **LRN-03**: Saat dokumen diunggah atau selesai ditinjau, sistem mengekstrak pola kolokasi (*n-gram* 2–3 kata) dan potongan kalimat bersih milik `owner` ke `user_collocations` dan `user_corpus` dengan batas retensi per pengguna.
 
-### Keamanan & Konfigurasi
+### Retrieval Hybrid & Koreksi Frasa
 
-- [x] **SEC-01**: Endpoint `admin_data` mengembalikan `ai_api_key` dalam bentuk tersamar (masked), dan `save_ai` hanya memperbarui key di database bila admin mengirim nilai baru.
-- [x] **SEC-02**: Konfigurasi Flask mengaktifkan `SESSION_COOKIE_HTTPONLY=True` dan `SESSION_COOKIE_SECURE` secara adaptif saat request datang melalui HTTPS/proxy.
-- [x] **SEC-03**: Endpoint `upload` memvalidasi *magic bytes* ZIP (`PK\x03\x04`) pada berkas yang diunggah selain memeriksa ekstensi `.docx`.
-- [x] **SEC-04**: Validasi URL endpoint AI pada `query_models` dan `save_ai` menolak skema non-HTTP(S) serta host metadata cloud internal (mis. `169.254.169.254`), sambil tetap mengizinkan endpoint lokal yang sah seperti `host.docker.internal` atau `127.0.0.1` untuk pengujian.
+- [ ] **LRN-04**: Fungsi *retrieval* hybrid mengambil *top-K* contoh kalimat relevan (via `pg_trgm` milik `owner`), pola kolokasi pengguna, serta preferensi `correction_stats` global untuk disuntikkan ke prompt AI (*in-context learning*) pada pemeriksaan dokumen berikutnya.
+- [ ] **LRN-05**: Prompt dan validasi di `wordfile.py` mendukung koreksi pasangan/frasa kata 2–3 kata (mis. gabungan/pemisahan kata dan kolokasi) tanpa mengizinkan penulisan ulang kalimat bebas.
 
-### Fitur & UX Review Dokumen
+### Kontrol & Transparansi UI
 
-- [x] **UX-01**: Pengguna dapat menyunting teks saran perbaikan (`new`) secara inline di panel review sebelum menyetujuinya.
-- [x] **UX-02**: Pengguna dapat menyetujui atau mengabaikan seluruh kemunculan kata yang sama (`old` -> `new`) dalam satu dokumen dengan satu aksi.
-- [x] **UX-03**: Pengguna dapat menambahkan kata ke kamus pengecualian (*Ignore List*) per pengguna (dan admin untuk daftar global) sehingga kata tersebut tidak ditandai lagi pada pemeriksaan berikutnya.
-- [x] **UX-04**: Pengguna dapat mengunduh hasil `.docx` dalam mode penggantian langsung atau mode *Track Changes* Word (`<w:ins>` / `<w:del>`).
-- [x] **UX-05**: Riwayat dokumen menyimpan dan menampilkan waktu unggah (`created_at`) serta ringkasan jumlah saran/disetujui, dan menyediakan kotak pencarian/filter di beranda.
-
-### Database & Kualitas Kode
-
-- [x] **DB-01**: Backend menggunakan `psycopg_pool.ConnectionPool` untuk koneksi PostgreSQL menggantikan pembukaan koneksi baru per request.
-- [x] **DB-02**: Skema database menambahkan index `docs(owner, seq desc)`, kolom `created_at` pada `docs`, tabel `ignore_words`, dan struktur tracking job pemeriksaan.
-- [x] **DB-03**: Sistem menerapkan batas kuota dokumen per pengguna (atau pembersihan otomatis dokumen tertua/terlampaui) agar penyimpanan `bytea` di PostgreSQL terkendali.
+- [ ] **LRN-06**: Halaman pengguna menampilkan ringkasan memori pembelajaran pribadi (jumlah pola & contoh tersimpan) serta tombol untuk mereset memori pembelajaran pribadi tersebut.
 
 ## Future Requirements
 
+- Vector RAG opsional menggunakan `pgvector` + `/embeddings` untuk pedoman eksternal berukuran besar.
 - Dukungan format dokumen selain `.docx` (`.odt`, `.rtf`).
-- Kolaborasi multi-reviewer pada satu dokumen.
 
 ## Out of Scope
 
-- Penulisan ulang kalimat atau koreksi tata bahasa bebas oleh AI.
+- *Fine-tuning* bobot model LLM eksternal.
+- Berbagi isi kalimat dokumen mentah antar pengguna.
 
 ## Traceability
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| DB-01 | Phase 1 | Complete |
-| DB-02 | Phase 1 | Complete |
-| DB-03 | Phase 1 | Complete |
-| SEC-01 | Phase 2 | Complete |
-| SEC-02 | Phase 2 | Complete |
-| SEC-03 | Phase 2 | Complete |
-| SEC-04 | Phase 2 | Complete |
-| REL-01 | Phase 3 | Complete |
-| REL-02 | Phase 3 | Complete |
-| REL-03 | Phase 3 | Complete |
-| REL-04 | Phase 3 | Complete |
-| UX-01 | Phase 4 | Complete |
-| UX-02 | Phase 4 | Complete |
-| UX-03 | Phase 4 | Complete |
-| UX-04 | Phase 4 | Complete |
-| UX-05 | Phase 4 | Complete |
+| LRN-01 | Phase 5 | Pending |
+| LRN-02 | Phase 5 | Pending |
+| LRN-03 | Phase 5 | Pending |
+| LRN-04 | Phase 6 | Pending |
+| LRN-05 | Phase 6 | Pending |
+| LRN-06 | Phase 6 | Pending |
 
 ---
-*Last updated: 2026-12-17 after milestone v1.1 roadmap creation*
+*Last updated: 2026-12-17 after roadmap creation for milestone v1.2*
