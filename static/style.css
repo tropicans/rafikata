@@ -804,9 +804,13 @@ form button.primary {
   }
 }
 
+.card form .input-row:last-child {
+  margin-bottom: 0;
+}
+
 .user-list {
-  margin-top: 24px;
-  padding-top: 20px;
+  margin-top: 18px;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
 }
 
@@ -947,6 +951,15 @@ form .input-row button {
   .pair > div + div {
     border-left: none;
     border-top: 1px solid var(--border);
+  }
+
+  .panel-tools {
+    width: 100%;
+  }
+
+  input.search-input {
+    flex: 1;
+    min-width: 0;
   }
 
   .heads {

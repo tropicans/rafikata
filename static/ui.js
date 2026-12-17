@@ -214,7 +214,7 @@ async function home() {
     '<div class="panel-head">' +
     '<h3>Riwayat dokumen</h3>' +
     '<div class="panel-tools">' +
-    '<input type="search" id="doc-search" class="search-input" placeholder="Cari dokumen…" aria-label="Cari riwayat dokumen">' +
+    (state.docs.length ? '<input type="search" id="doc-search" class="search-input" placeholder="Cari dokumen…" aria-label="Cari riwayat dokumen">' : '') +
     '<small id="doc-count">' + state.docs.length + ' dokumen</small>' +
     '</div>' +
     '</div>' +
