@@ -1,0 +1,8 @@
+**
+!requirements.txt
+!app.py
+!wordfile.py
+!test_app.py
+!migrate.py
+!static/
+!static/**

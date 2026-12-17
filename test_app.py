@@ -1,0 +1,140 @@
+import os, io, json, threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
+from unittest.mock import patch
+from urllib.parse import urlparse, parse_qs
+
+os.environ['PGDATABASE'] = 'rafikata_test'
+os.environ['AI_ENDPOINT'] = ''
+os.environ['GOOGLE_CLIENT_ID'] = 'test-client-id'
+os.environ['GOOGLE_CLIENT_SECRET'] = 'test-client-secret'
+
+from app import app, db, wordfile
+
+with app.app_context():
+    db().execute('truncate docs, users, settings restart identity cascade')
+    db().execute("insert into users(name, email, is_admin) values('admin@example.com', 'admin@example.com', true)")
+
+c = app.test_client()
+
+
+def post(act, **data):
+    r = c.post('/api/' + act, headers={'X-Rafi': '1'}, data=data)
+    assert r.status_code == 200 and not (r.json if r.is_json else {}).get('error'), r.data[:200]
+    return r.json if r.is_json else r.data
+
+
+def google_login_as(email, name='Tester', verified=True):
+    r = c.get('/auth/google')
+    assert r.status_code == 302
+    qs = parse_qs(urlparse(r.headers['Location']).query)
+    state = qs['state'][0]
+
+    class FakeResp:
+        ok = True
+        def json(self):
+            return {'id_token': 'fake-jwt'}
+
+    with patch('app.http_requests.post', return_value=FakeResp()), \
+         patch('app.id_token.verify_oauth2_token', return_value={
+             'email': email,
+             'email_verified': verified,
+             'name': name,
+         }):
+        return c.get('/auth/google/callback', query_string={'code': 'abc', 'state': state})
+
+
+# Unregistered user cannot log in
+r_unreg = google_login_as('stranger@gmail.com')
+assert r_unreg.status_code == 302 and 'auth_error=unregistered' in r_unreg.headers['Location']
+
+# Admin admin@example.com logs in
+r_admin = google_login_as('admin@example.com', 'Admin Utama')
+assert r_admin.status_code == 302 and r_admin.headers['Location'].endswith('/')
+st = post('state')
+assert st['admin'] is True and st['email'] == 'admin@example.com'
+
+# Admin registers another Google account
+post('add_user', email='user@gmail.com', display_name='Pengguna Biasa')
+
+# Local dictionary DOCX workflow
+d = wordfile.Document()
+p = d.add_paragraph('🙂 ')
+p.add_run('Sy').bold = True
+p.add_run('a untk untk')
+d.add_table(rows=1, cols=1).cell(0, 0).text = 'recieved'
+d.sections[0].header.paragraphs[0].text = 'speling'
+buf = io.BytesIO()
+d.save(buf)
+buf.seek(0)
+doc_id = post('upload', file=(buf, 'test.docx'))['id']
+assert len(post('open', id=doc_id)['changes']) == 5
+post('save', id=doc_id, statuses=json.dumps(['yes', 'no', '', 'yes', 'yes']))
+result = wordfile.Document(io.BytesIO(post('download', id=doc_id)))
+assert result.paragraphs[0].text == '🙂 Saya untk untk'
+assert result.paragraphs[0].runs[1].bold
+assert result.tables[0].cell(0, 0).text == 'received'
+assert result.sections[0].header.paragraphs[0].text == 'spelling'
+
+
+# Mock OpenAI-compatible server for /v1/models and /v1/chat/completions
+class Mock(BaseHTTPRequestHandler):
+    def _check_ua(self):
+        ua = self.headers.get('User-Agent', '')
+        if ua.startswith('Python-urllib'):
+            self.send_response(403)
+            self.end_headers()
+            self.wfile.write(b'Forbidden')
+            return False
+        return True
+
+    def do_GET(self):
+        if not self._check_ua():
+            return
+        assert self.path == '/v1/models'
+        assert self.headers['Authorization'] == 'Bearer test_secret'
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps({'data': [{'id': 'gpt-4o-mini'}, {'id': 'test-model'}]}).encode())
+
+    def do_POST(self):
+        if not self._check_ua():
+            return
+        assert self.path == '/v1/chat/completions'
+        assert self.headers['Authorization'] == 'Bearer test_secret'
+        body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        assert body['model'] == 'test-model'
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps({'choices': [{'message': {'content': json.dumps({'fixes': [dict(p=1, old='Sya', new='Saya')]})}}]}).encode())
+
+
+server = HTTPServer(('127.0.0.1', 0), Mock)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+endpoint_base = f'http://127.0.0.1:{server.server_port}/v1'
+
+# Admin queries models from endpoint + API key, then saves AI config
+models_res = post('query_models', endpoint=endpoint_base, api_key='test_secret')
+assert models_res['models'] == ['gpt-4o-mini', 'test-model']
+post('save_ai', endpoint=endpoint_base, api_key='test_secret', model='test-model')
+
+# Switch to registered Google user
+post('logout')
+r_user = google_login_as('user@gmail.com', 'User Satu')
+assert r_user.status_code == 302 and r_user.headers['Location'].endswith('/')
+user_st = post('state')
+assert user_st['admin'] is False and not user_st['docs']
+
+# Non-admin cannot access admin endpoints
+for act in ['admin_data', 'add_user', 'delete_user', 'query_models', 'save_ai']:
+    assert c.post('/api/' + act, headers={'X-Rafi': '1'}).status_code == 403
+
+# Non-admin cannot access admin's doc
+for act in ['open', 'download', 'delete', 'save']:
+    assert c.post('/api/' + act, headers={'X-Rafi': '1'}, data={'id': doc_id}).status_code == 404
+
+# User runs AI check using admin-configured endpoint & model
+ai = post('upload', sample=1, host='127.0.0.1')
+assert len(post('open', **ai)['changes']) == 1
+
+server.shutdown()
+print('OK: Google login, admin panel, AI model query, DOCX')
