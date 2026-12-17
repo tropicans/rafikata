@@ -725,6 +725,10 @@ def api(action):
             logger.warning('Export failed for doc %s: %s', row['id'], exc)
             return dict(error='Gagal mengekspor dokumen karena ketidaksesuaian posisi teks.'), 400
         return send_file(io.BytesIO(data), download_name='hasil.docx', as_attachment=True)
+    elif action == 'download_matrix':
+        lines = [r[0] for r in wordfile.parse(row['raw'])[1]]
+        data = wordfile.export_matrix(row['name'], lines, changes)
+        return send_file(io.BytesIO(data), download_name='matriks-temuan.docx', as_attachment=True)
     else:
         abort(404)
     return {}

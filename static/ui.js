@@ -53,7 +53,7 @@ async function api(cmd, data = {}) {
   })
   if (res.status === 401) location.reload()
   if (!res.ok) throw Error(res.status === 413 ? 'Berkas terlalu besar (maksimal 10 MB).' : 'Permintaan gagal. Muat ulang halaman dan coba lagi.')
-  if (cmd === 'download') return res.blob()
+  if (cmd === 'download' || cmd === 'download_matrix') return res.blob()
   const result = await res.json()
   if (result.error) throw Error(result.error)
   return result
@@ -432,6 +432,11 @@ function draw() {
     ? cs.length + ' saran · ' + approved + ' disetujui · ' + pending + ' tersisa'
     : 'Tidak ada kesalahan ejaan yang terdeteksi'
 
+  const vis = (s, isNew = false) => {
+    if (s === '') return isNew ? '[hapus]' : ''
+    if (!s.trim()) return '[spasi ×' + s.length + ']'
+    return s
+  }
   const samePending = c ? cs.filter(x => !x.status && x.old === c.old && x.new === c.new).length : 0
 
   const controlsHtml = c
@@ -441,11 +446,12 @@ function draw() {
       btn('prev', 'Sebelumnya', '', 'aria-label="Saran sebelumnya"') +
       '<span class="counter">' + (idx + 1) + ' / ' + cs.length + '</span>' +
       btn('next', 'Berikutnya', '', 'aria-label="Saran berikutnya"') +
-      '<span class="diff-pair"><span class="diff-old">' + esc(c.old) + '</span> <span aria-hidden="true">-></span> ' +
+      '<span class="diff-pair"><span class="diff-old">' + esc(vis(c.old)) + '</span> <span aria-hidden="true">-></span> ' +
       (!c.status
         ? '<input type="text" id="custom-new" class="inline-fix-input" value="' + esc(c.new) + '" maxlength="120" aria-label="Sunting saran perbaikan">'
-        : '<span class="diff-new">' + esc(c.new) + '</span>') +
+        : '<span class="diff-new">' + esc(vis(c.new, true)) + '</span>') +
       '</span>' +
+      (c.cat || c.reason ? '<small class="diff-reason">' + esc(c.cat || '') + (c.reason ? ' — ' + esc(c.reason) : '') + '</small>' : '') +
       '</div>' +
       '<div class="actions">' +
       (c.status
@@ -466,6 +472,7 @@ function draw() {
     '<div class="actions">' +
     (pending ? btn('all', 'Setujui semua') : '') +
     '<label class="track-toggle"><input type="checkbox" id="track-changes"> Track Changes</label>' +
+    btn('download_matrix', 'Unduh Matriks') +
     btn('download', 'Unduh DOCX', 'primary') +
     '</div>' +
     '</div>' +
@@ -483,7 +490,8 @@ function draw() {
       let pos = 0
       for (const i of doc.groups[p]) {
         const x = cs[i]
-        const label = esc(right && x.status !== 'no' ? x.new : x.old)
+        const rawLabel = right && x.status !== 'no' ? x.new : x.old
+        const label = esc(rawLabel === '' ? '[hapus]' : !rawLabel.trim() ? '[spasi ×' + rawLabel.length + ']' : rawLabel)
         out += esc(chars.slice(pos, x.a).join('')) +
           btn('select', label, 'mark ' + (x.status || '') + (i === idx ? ' focus' : ''), 'data-i="' + i + '"')
         pos = x.a + Array.from(x.old).length
@@ -643,6 +651,14 @@ document.onclick = e => {
           return home()
         }
         return
+      case 'download_matrix': {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(await api('download_matrix', { id: doc.id }))
+        a.download = doc.name.slice(0, -5) + '-matriks.docx'
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+        return
+      }
       case 'download':
         if (doc.changes.some(x => !x.status) && !confirm('Masih ada saran tertunda. Unduh hanya dengan koreksi yang disetujui?')) return
         const track = $('#track-changes') && $('#track-changes').checked ? 1 : 0

@@ -310,5 +310,26 @@ post('reset_learning')
 st_lrn2 = post('learning_stats')
 assert st_lrn2['collocations'] == 0 and st_lrn2['snippets'] == 0
 
+# Quick task: double/trailing spaces, punctuation/consistency spans, and matrix DOCX export
+d_sp = wordfile.Document()
+d_sp.add_paragraph('kepada DPR  RI serta   ')
+d_sp.add_paragraph('Pembinaan, pengawasan dan evaluasi Anak serta anak.')
+buf_sp = io.BytesIO()
+d_sp.save(buf_sp)
+buf_sp.seek(0)
+sp_id = post('upload', file=(buf_sp, 'spasi.docx'))['id']
+sp_changes = post('open', id=sp_id)['changes']
+assert any(ch['old'] == '  ' and ch['new'] == ' ' and ch['cat'] == 'Kelebihan Spasi' for ch in sp_changes)
+assert any(ch['old'] == '   ' and ch['new'] == '' and ch['cat'] == 'Kelebihan Spasi' for ch in sp_changes)
+assert 'Anak (1x)' in wordfile.extract_doc_consistency(['Anak dan anak.'])
+
+with patch('wordfile.ask', return_value=[{'p': 0, 'old': 'pengawasan dan evaluasi', 'new': 'pengawasan, dan evaluasi', 'cat': 'Tanda Baca (EYD V)', 'reason': 'Kurang koma serial'}]):
+    punc_fixes = wordfile.check(['Pembinaan, pengawasan dan evaluasi.'], {'url': endpoint_base, 'model': 'test-model', 'key': 'k'})
+assert any(f['old'] == 'pengawasan dan evaluasi' and f['cat'] == 'Tanda Baca (EYD V)' for f in punc_fixes)
+
+mx_bytes = post('download_matrix', id=sp_id)
+mx_doc = wordfile.Document(io.BytesIO(mx_bytes))
+assert len(mx_doc.tables) == 1 and len(mx_doc.tables[0].rows) >= 3
+
 server.shutdown()
-print('OK: Google login, admin panel, AI model query, DOCX, Phase 1-6')
+print('OK: Google login, admin panel, AI model query, DOCX, Phase 1-6 + Matrix/Spacing')

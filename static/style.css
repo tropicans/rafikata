@@ -1059,3 +1059,9 @@ form button.primary {
   color: var(--ink-secondary);
   cursor: pointer;
 }
+
+.diff-reason {
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  margin-left: 6px;
+}
