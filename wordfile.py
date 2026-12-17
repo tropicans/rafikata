@@ -1,9 +1,11 @@
-import io, zipfile, json, re, time, logging, requests
+import io, zipfile, json, re, time, logging, copy, requests
+from datetime import datetime, timezone
 from lxml import etree as ET
 from docx import Document
 
 logger = logging.getLogger('rafikata')
 RETRY_STATUSES = {429, 502, 503, 504}
+XML_SPACE = '{http://www.w3.org/XML/1998/namespace}space'
 
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 WORDS = dict(pair.split(':') for pair in """
@@ -60,28 +62,78 @@ def parse(raw):
         raise ValueError()
     return parts,rows
 
-def export(raw, changes):
+def _make_run(rPr, tag, text):
+    r = ET.Element(W + 'r')
+    if rPr is not None:
+        r.append(copy.deepcopy(rPr))
+    el = ET.SubElement(r, W + tag)
+    el.set(XML_SPACE, 'preserve')
+    el.text = text
+    return r
+
+
+def export(raw, changes, track_changes=False, author='RafiKata'):
     if not changes:
         return raw
-    parts,rows = parse(raw)
+    parts, rows = parse(raw)
     touched = set()
+    rev_id = 1
+    rev_date = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     for c in reversed(changes):
         p = c.get('p')
         if not isinstance(p, int) or p < 0 or p >= len(rows):
             raise ValueError(f'Invalid paragraph index: {p}')
-        line,nodes,name = rows[p]
-        a,b = c['a'],c['a']+len(c['old'])
+        line, nodes, name = rows[p]
+        a, b = c['a'], c['a'] + len(c['old'])
         if a < 0 or b > len(line) or line[a:b] != c['old']:
             raise ValueError(f'Offset mismatch at paragraph {p}')
-        for start,n in nodes:
+        overlapping = []
+        for start, n in nodes:
             t = n.text or ''
-            lo,hi = max(0,a-start),min(len(t),b-start)
-            if lo>=hi:
-                continue
-            end = None if start+hi==b else start+hi-a
-            n.text = t[:lo]+c['new'][start+lo-a:end]+t[hi:]
-            n.set('{http://www.w3.org/XML/1998/namespace}space','preserve')
-            touched.add(name)
+            lo, hi = max(0, a - start), min(len(t), b - start)
+            if lo < hi:
+                overlapping.append((start, n, lo, hi))
+        if not track_changes:
+            for start, n, lo, hi in overlapping:
+                t = n.text or ''
+                end = None if start + hi == b else start + hi - a
+                n.text = t[:lo] + c['new'][start + lo - a:end] + t[hi:]
+                n.set(XML_SPACE, 'preserve')
+                touched.add(name)
+            continue
+        if not overlapping:
+            continue
+        _, n0, lo0, hi0 = overlapping[0]
+        r0 = n0.getparent()
+        parent = r0.getparent()
+        rPr0 = r0.find(W + 'rPr')
+        t0 = n0.text or ''
+        before = t0[:lo0]
+        after = t0[hi0:] if len(overlapping) == 1 else ''
+        n0.text = before
+        n0.set(XML_SPACE, 'preserve')
+
+        del_el = ET.Element(W + 'del', {W + 'id': str(rev_id), W + 'author': author, W + 'date': rev_date})
+        rev_id += 1
+        del_el.append(_make_run(rPr0, 'delText', c['old']))
+
+        ins_el = ET.Element(W + 'ins', {W + 'id': str(rev_id), W + 'author': author, W + 'date': rev_date})
+        rev_id += 1
+        ins_el.append(_make_run(rPr0, 't', c['new']))
+
+        pos = list(parent).index(r0) + 1
+        parent.insert(pos, del_el)
+        parent.insert(pos + 1, ins_el)
+        if after:
+            parent.insert(pos + 2, _make_run(rPr0, 't', after))
+        if not before and all(ch is rPr0 or ch is n0 for ch in r0):
+            parent.remove(r0)
+
+        for _, nk, lok, hik in overlapping[1:]:
+            tk = nk.text or ''
+            nk.text = tk[:lok] + tk[hik:]
+            nk.set(XML_SPACE, 'preserve')
+        touched.add(name)
     buf = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(raw)) as src, zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as dst:
         for n in src.namelist():

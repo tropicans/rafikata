@@ -11,7 +11,7 @@ os.environ['GOOGLE_CLIENT_SECRET'] = 'test-client-secret'
 from app import app, db, wordfile
 
 with app.app_context():
-    db().execute('truncate docs, users, settings restart identity cascade')
+    db().execute('truncate docs, users, settings, ignore_words, jobs restart identity cascade')
     db().execute("insert into users(name, email, is_admin) values('admin@example.com', 'admin@example.com', true)")
 
 c = app.test_client()
@@ -232,5 +232,49 @@ try:
 except ValueError:
     pass
 
+# Phase 4: UX & Export tests (UX-01..UX-05)
+# UX-03: Personal and global ignore_words filtering
+google_login_as('admin@example.com', 'Admin Utama')
+post('save_ai', endpoint='', api_key='', model='')  # switch to local dictionary
+google_login_as('user@gmail.com', 'User Satu')
+post('add_ignore', word='aktifitas')
+d_ig = wordfile.Document()
+d_ig.add_paragraph('Sya mencatat aktifitas dan resiko.')
+buf_ig = io.BytesIO()
+d_ig.save(buf_ig)
+buf_ig.seek(0)
+ig_doc_id = post('upload', file=(buf_ig, 'ignore_test.docx'))['id']
+ig_changes = post('open', id=ig_doc_id)['changes']
+assert all(ch['old'] != 'aktifitas' for ch in ig_changes)
+assert any(ch['old'] == 'resiko' for ch in ig_changes)
+
+# Admin global ignore word
+google_login_as('admin@example.com', 'Admin Utama')
+post('add_ignore', word='resiko', scope='global')
+google_login_as('user@gmail.com', 'User Satu')
+buf_ig2 = io.BytesIO()
+d_ig.save(buf_ig2)
+buf_ig2.seek(0)
+ig_doc_id2 = post('upload', file=(buf_ig2, 'ignore_test2.docx'))['id']
+ig_changes2 = post('open', id=ig_doc_id2)['changes']
+assert all(ch['old'] not in ('aktifitas', 'resiko') for ch in ig_changes2)
+assert len(post('list_ignore')['global_words']) == 1
+
+# UX-01: Inline custom edit via save(edits=...)
+post('save', id=ig_doc_id, statuses=json.dumps(['yes', 'yes']), edits=json.dumps({'0': 'Aku'}))
+opened_ig = post('open', id=ig_doc_id)
+assert opened_ig['changes'][0]['new'] == 'Aku'
+
+# UX-04: Track Changes export (<w:del> and <w:ins>)
+tc_bytes = post('download', id=ig_doc_id, track_changes=1)
+import zipfile
+with zipfile.ZipFile(io.BytesIO(tc_bytes)) as zf:
+    doc_xml = zf.read('word/document.xml').decode('utf-8')
+assert '<w:del ' in doc_xml and '<w:ins ' in doc_xml and 'Aku' in doc_xml
+
+# UX-05: state returns created_at and summary stats
+st_u = post('state')
+assert st_u['docs'][0]['created_at'] and 'total' in st_u['docs'][0] and 'approved' in st_u['docs'][0]
+
 server.shutdown()
-print('OK: Google login, admin panel, AI model query, DOCX, Phase 1-3')
+print('OK: Google login, admin panel, AI model query, DOCX, Phase 1-4')

@@ -955,3 +955,107 @@ form button.primary {
     scroll-behavior: auto !important;
   }
 }
+
+.doc-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.doc-meta small {
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+
+.panel-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.search-input {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  min-width: 180px;
+}
+
+.ignore-panel {
+  margin-top: 18px;
+}
+
+.ignore-form {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.ignore-form input {
+  flex: 1;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 16px 14px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.chip-del {
+  border: none;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.chip-del:hover {
+  color: var(--err-ink);
+}
+
+.global-ignore {
+  padding: 4px 16px 12px;
+}
+
+.global-ignore .chip-list {
+  padding: 6px 0 0;
+}
+
+.inline-fix-input {
+  padding: 3px 8px;
+  border: 1px solid var(--ok-line);
+  border-radius: var(--radius-sm);
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  font: inherit;
+  font-weight: 600;
+  width: 150px;
+}
+
+.track-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}

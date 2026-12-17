@@ -106,6 +106,47 @@ function googleIcon() {
     '</svg>'
 }
 
+function fmtDate(iso) {
+  if (!iso) return ''
+  try {
+    return new Date(iso).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+  } catch (e) {
+    return ''
+  }
+}
+
+function renderDocsList(docs, query = '') {
+  const q = query.trim().toLowerCase()
+  const filtered = q ? docs.filter(d => (d.name || '').toLowerCase().includes(q) || (d.mode || '').toLowerCase().includes(q)) : docs
+  if (!docs.length) {
+    return '<div class="empty-box">Belum ada dokumen yang diperiksa. Pilih berkas DOCX di atas atau coba dokumen contoh untuk memulai.</div>'
+  }
+  if (!filtered.length) {
+    return '<div class="empty-box">Tidak ada dokumen yang cocok dengan pencarian "' + esc(query) + '".</div>'
+  }
+  return filtered.map(d => {
+    const stat = d.total ? (d.approved + '/' + d.total + ' disetujui') : '0 saran'
+    const dt = fmtDate(d.created_at)
+    return '<div class="row item">' +
+      '<div class="doc-meta">' +
+      btn('open', esc(d.name), 'link item-open', 'data-id="' + d.id + '"') +
+      '<small>' + esc(stat) + (dt ? ' · ' + esc(dt) : '') + '</small>' +
+      '</div>' +
+      '<span class="item-mode">' + esc(d.mode) + '</span>' +
+      btn('delete', 'Hapus', 'danger', 'data-id="' + d.id + '" aria-label="Hapus ' + esc(d.name) + '"') +
+      '</div>'
+  }).join('')
+}
+
+function renderIgnoreChips(items, canDelete = true) {
+  if (!items.length) return '<small class="field-hint">Belum ada kata pengecualian.</small>'
+  return '<div class="chip-list">' + items.map(w =>
+    '<span class="chip">' + esc(w.word) +
+    (canDelete ? '<button type="button" class="chip-del" data-act="delete_ignore" data-id="' + w.id + '" aria-label="Hapus ' + esc(w.word) + '">&times;</button>' : '') +
+    '</span>'
+  ).join('') + '</div>'
+}
+
 async function home() {
   doc = null
   const params = new URLSearchParams(location.search)
@@ -149,15 +190,8 @@ async function home() {
     ? 'Pemeriksaan AI aktif (' + esc(state.host) + ')'
     : 'Kamus lokal terbatas · AI belum aktif'
 
-  const docsHtml = state.docs.length
-    ? state.docs.map(d =>
-        '<div class="row item">' +
-        btn('open', esc(d.name), 'link item-open', 'data-id="' + d.id + '"') +
-        '<span class="item-mode">' + esc(d.mode) + '</span>' +
-        btn('delete', 'Hapus', 'danger', 'data-id="' + d.id + '" aria-label="Hapus ' + esc(d.name) + '"') +
-        '</div>'
-      ).join('')
-    : '<div class="empty-box">Belum ada dokumen yang diperiksa. Pilih berkas DOCX di atas atau coba dokumen contoh untuk memulai.</div>'
+  const ig = await api('list_ignore')
+  const docsHtml = renderDocsList(state.docs)
 
   main.innerHTML =
     '<div class="home">' +
@@ -177,10 +211,32 @@ async function home() {
     '<div class="loading-banner" id="upload-status" hidden>Sedang memeriksa ejaan dokumen…</div>' +
     '</div>' +
     '<section class="panel">' +
-    '<div class="panel-head"><h3>Riwayat dokumen</h3><small>' + state.docs.length + ' dokumen</small></div>' +
-    docsHtml +
+    '<div class="panel-head">' +
+    '<h3>Riwayat dokumen</h3>' +
+    '<div class="panel-tools">' +
+    '<input type="search" id="doc-search" class="search-input" placeholder="Cari dokumen…" aria-label="Cari riwayat dokumen">' +
+    '<small id="doc-count">' + state.docs.length + ' dokumen</small>' +
+    '</div>' +
+    '</div>' +
+    '<div id="docs-list">' + docsHtml + '</div>' +
+    '</section>' +
+    '<section class="panel ignore-panel">' +
+    '<div class="panel-head"><h3>Kamus Pengecualian</h3><small>' + ig.personal.length + ' pribadi · ' + ig.global_words.length + ' global</small></div>' +
+    '<form id="add_ignore_user" class="ignore-form">' +
+    '<input type="text" name="word" maxlength="80" placeholder="Tambah kata yang selalu diabaikan (mis. nama produk)">' +
+    '<button type="submit">Tambah</button>' +
+    '</form>' +
+    renderIgnoreChips(ig.personal, true) +
+    (ig.global_words.length ? '<div class="global-ignore"><small class="field-hint">Pengecualian global dari admin:</small>' + renderIgnoreChips(ig.global_words, false) + '</div>' : '') +
     '</section>' +
     '</div>'
+
+  const searchInp = $('#doc-search')
+  if (searchInp) {
+    searchInp.oninput = () => {
+      $('#docs-list').innerHTML = renderDocsList(state.docs, searchInp.value)
+    }
+  }
 
   const drop = $('#dropzone')
   $('input[type=file]').onchange = e => run(() => upload(e.target.files[0]))
@@ -195,7 +251,7 @@ async function home() {
 
 async function settings() {
   doc = null
-  const data = await api('admin_data')
+  const [data, ig] = await Promise.all([api('admin_data'), api('list_ignore')])
   const usersHtml = data.users.map(u =>
     '<div class="row item">' +
     '<div class="user-info">' +
@@ -254,6 +310,17 @@ async function settings() {
     '<small class="field-hint" id="model-status"></small>' +
     '<button type="submit" class="primary">Simpan konfigurasi AI</button>' +
     '</form>' +
+    '<div class="card">' +
+    '<form id="add_ignore_global">' +
+    '<h3>Kamus Pengecualian Global</h3>' +
+    '<p>Kata yang ditambahkan di sini akan diabaikan untuk seluruh pengguna.</p>' +
+    '<div class="input-row">' +
+    '<input type="text" name="word" maxlength="80" placeholder="istilah-internal">' +
+    '<button type="submit" class="primary">Tambah Global</button>' +
+    '</div>' +
+    '</form>' +
+    '<div class="user-list">' + renderIgnoreChips(ig.global_words, true) + '</div>' +
+    '</div>' +
     '</div>' +
     '</div>'
 }
@@ -264,6 +331,15 @@ document.onsubmit = e => {
   const prevErr = form.querySelector('.form-error')
   if (prevErr) prevErr.remove()
   run(async () => {
+    if (form.id === 'add_ignore_user' || form.id === 'add_ignore_global') {
+      const fd = new FormData(form)
+      if (form.id === 'add_ignore_global') fd.append('scope', 'global')
+      await api('add_ignore', fd)
+      note('Kata ditambahkan ke kamus pengecualian.')
+      if (form.id === 'add_ignore_global') await settings()
+      else await home()
+      return
+    }
     await api(form.id, new FormData(form))
     if (form.id === 'add_user') {
       note('Akun Google berhasil didaftarkan.')
@@ -348,6 +424,8 @@ function draw() {
     ? cs.length + ' saran · ' + approved + ' disetujui · ' + pending + ' tersisa'
     : 'Tidak ada kesalahan ejaan yang terdeteksi'
 
+  const samePending = c ? cs.filter(x => !x.status && x.old === c.old && x.new === c.new).length : 0
+
   const controlsHtml = c
     ? '<div class="controls">' +
       '<div class="row">' +
@@ -355,12 +433,19 @@ function draw() {
       btn('prev', 'Sebelumnya', '', 'aria-label="Saran sebelumnya"') +
       '<span class="counter">' + (idx + 1) + ' / ' + cs.length + '</span>' +
       btn('next', 'Berikutnya', '', 'aria-label="Saran berikutnya"') +
-      '<span class="diff-pair"><span class="diff-old">' + esc(c.old) + '</span> <span aria-hidden="true">-></span> <span class="diff-new">' + esc(c.new) + '</span></span>' +
+      '<span class="diff-pair"><span class="diff-old">' + esc(c.old) + '</span> <span aria-hidden="true">-></span> ' +
+      (!c.status
+        ? '<input type="text" id="custom-new" class="inline-fix-input" value="' + esc(c.new) + '" maxlength="120" aria-label="Sunting saran perbaikan">'
+        : '<span class="diff-new">' + esc(c.new) + '</span>') +
+      '</span>' +
       '</div>' +
       '<div class="actions">' +
       (c.status
         ? '<span class="status-label">' + (c.status === 'yes' ? 'Disetujui' : 'Diabaikan') + '</span>' + btn('undo', 'Batalkan')
-        : btn('no', 'Abaikan') + btn('yes', 'Setujui', 'primary')) +
+        : btn('ignore_word', 'Selalu abaikan', 'link') +
+          (samePending > 1 ? btn('same_no', 'Abaikan semua (' + samePending + ')') + btn('same_yes', 'Setujui semua (' + samePending + ')') : '') +
+          btn('no', 'Abaikan') +
+          btn('yes', 'Setujui', 'primary')) +
       '</div>' +
       '</div>' +
       '<div class="kbd-hint">Pintasan: panah kiri/kanan untuk pindah saran, Y untuk setujui, N untuk abaikan.</div>' +
@@ -372,6 +457,7 @@ function draw() {
     '<span class="bar-summary">' + summaryText + '</span>' +
     '<div class="actions">' +
     (pending ? btn('all', 'Setujui semua') : '') +
+    '<label class="track-toggle"><input type="checkbox" id="track-changes"> Track Changes</label>' +
     btn('download', 'Unduh DOCX', 'primary') +
     '</div>' +
     '</div>' +
@@ -407,9 +493,31 @@ function draw() {
 
 async function decide(act) {
   const cs = doc.changes
-  const statuses = cs.map((x, i) => act === 'all' ? x.status || 'yes' : i === idx ? (act === 'undo' ? '' : act) : x.status || '')
-  await api('save', { id: doc.id, statuses: JSON.stringify(statuses) })
-  cs.forEach((x, i) => { x.status = statuses[i] })
+  const cur = cs[idx]
+  const edits = {}
+  const customInp = $('#custom-new')
+  const customVal = customInp ? customInp.value.trim() : ''
+  if (act === 'yes' && customVal && customVal !== cur.new) {
+    edits[idx] = customVal
+  }
+  const statuses = cs.map((x, i) => {
+    if (act === 'all') return x.status || 'yes'
+    if (act === 'same_yes') return (!x.status && x.old === cur.old && x.new === cur.new) ? 'yes' : (x.status || '')
+    if (act === 'same_no') return (!x.status && x.old === cur.old && x.new === cur.new) ? 'no' : (x.status || '')
+    if (act === 'ignore_word') return (!x.status && x.old.toLowerCase() === cur.old.toLowerCase()) ? 'no' : (x.status || '')
+    return i === idx ? (act === 'undo' ? '' : act) : (x.status || '')
+  })
+  if (act === 'ignore_word') {
+    await api('add_ignore', { word: cur.old })
+    note('"' + cur.old + '" ditambahkan ke kamus pengecualian.')
+  }
+  const payload = { id: doc.id, statuses: JSON.stringify(statuses) }
+  if (Object.keys(edits).length) payload.edits = JSON.stringify(edits)
+  await api('save', payload)
+  cs.forEach((x, i) => {
+    x.status = statuses[i]
+    if (edits[i]) x.new = edits[i]
+  })
   if (act !== 'undo') {
     const next = cs.findIndex((x, i) => i > idx && !x.status)
     const first = cs.findIndex(x => !x.status)
@@ -511,12 +619,21 @@ document.onclick = e => {
       case 'no':
       case 'undo':
       case 'all':
+      case 'same_yes':
+      case 'same_no':
+      case 'ignore_word':
         return decide(act)
+      case 'delete_ignore':
+        await api('delete_ignore', { id })
+        note('Kata dihapus dari kamus pengecualian.')
+        if ($('#add_ignore_global')) return settings()
+        return home()
       case 'download':
         if (doc.changes.some(x => !x.status) && !confirm('Masih ada saran tertunda. Unduh hanya dengan koreksi yang disetujui?')) return
+        const track = $('#track-changes') && $('#track-changes').checked ? 1 : 0
         const a = document.createElement('a')
-        a.href = URL.createObjectURL(await api('download', { id: doc.id }))
-        a.download = doc.name.slice(0, -5) + '-dikoreksi.docx'
+        a.href = URL.createObjectURL(await api('download', { id: doc.id, track_changes: track }))
+        a.download = doc.name.slice(0, -5) + (track ? '-track-changes.docx' : '-dikoreksi.docx')
         a.click()
         setTimeout(() => URL.revokeObjectURL(a.href), 10000)
     }

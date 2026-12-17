@@ -89,6 +89,14 @@ def get_settings():
     return {r['key']: r['value'] for r in rows}
 
 
+def get_ignore_words(conn, uid):
+    rows = conn.execute(
+        'select word from ignore_words where owner is null or owner=%s',
+        (uid,),
+    ).fetchall()
+    return {r['word'] for r in rows}
+
+
 def ai_config():
     s = get_settings()
     url = s.get('ai_endpoint', '').strip()
@@ -300,7 +308,28 @@ def api(action):
             ai=bool(cfg),
         )
         if user:
-            result['docs'] = [dict(r) for r in db().execute('select id,name,mode from docs where owner=%s order by seq desc', (uid,))]
+            doc_rows = db().execute(
+                'select id, name, mode, changes, created_at from docs where owner=%s order by seq desc',
+                (uid,),
+            ).fetchall()
+            docs_out = []
+            for r in doc_rows:
+                try:
+                    cs = json.loads(r['changes'] or '[]')
+                except (ValueError, TypeError):
+                    cs = []
+                approved = sum(1 for c in cs if c.get('status') == 'yes')
+                pending = sum(1 for c in cs if not c.get('status'))
+                docs_out.append(dict(
+                    id=r['id'],
+                    name=r['name'],
+                    mode=r['mode'],
+                    total=len(cs),
+                    approved=approved,
+                    pending=pending,
+                    created_at=r['created_at'].isoformat() if r.get('created_at') else '',
+                ))
+            result['docs'] = docs_out
             if cfg:
                 result['host'] = urlsplit(cfg['url']).hostname
         return result
@@ -395,6 +424,52 @@ def api(action):
                         (k, v),
                     )
             return {}
+    if action == 'list_ignore':
+        personal = [
+            dict(r) for r in db().execute(
+                'select id, word, created_at from ignore_words where owner=%s order by word asc',
+                (uid,),
+            )
+        ]
+        global_words = [
+            dict(r) for r in db().execute(
+                'select id, word, created_at from ignore_words where owner is null order by word asc'
+            )
+        ]
+        return dict(personal=personal, global_words=global_words)
+    if action == 'add_ignore':
+        word = f.get('word', '').strip().lower()
+        scope = f.get('scope', 'user').strip().lower()
+        if not word or len(word) > 80 or any(ch.isspace() for ch in word):
+            return dict(error='Masukkan satu kata pengecualian yang valid (maksimal 80 karakter).')
+        if scope == 'global':
+            if not user['is_admin']:
+                abort(403)
+            db().execute(
+                'insert into ignore_words(owner, word) values(null, %s) on conflict (word) where owner is null do nothing',
+                (word,),
+            )
+        else:
+            db().execute(
+                'insert into ignore_words(owner, word) values(%s, %s) on conflict (owner, word) where owner is not null do nothing',
+                (uid, word),
+            )
+        return {}
+    if action == 'delete_ignore':
+        try:
+            target_id = int(f.get('id', 0))
+        except ValueError:
+            abort(400)
+        row_ig = one('select id, owner from ignore_words where id=%s', target_id)
+        if not row_ig:
+            abort(404)
+        if row_ig['owner'] is None:
+            if not user['is_admin']:
+                abort(403)
+        elif row_ig['owner'] != uid:
+            abort(404)
+        db().execute('delete from ignore_words where id=%s', (target_id,))
+        return {}
     if action == 'job_status':
         job_id = f.get('id', '').strip()
         job = one(
@@ -434,6 +509,8 @@ def api(action):
                 )
             return ident
 
+        ignore_words = get_ignore_words(db(), uid)
+
         if cfg and f.get('async') == '1':
             job_id = secrets.token_hex(16)
             total_batches = len(wordfile.batch_lines(lines))
@@ -451,7 +528,7 @@ def api(action):
                                 (done, total, job_id),
                             )
 
-                        changes = wordfile.check(lines, cfg, progress_cb=on_progress)
+                        changes = wordfile.check(lines, cfg, progress_cb=on_progress, ignore_words=ignore_words)
                         doc_id = save_doc(conn, name, raw, changes, 'AI')
                         conn.execute(
                             'update jobs set status=%s, doc_id=%s, done_batches=%s, updated_at=now() where id=%s',
@@ -472,7 +549,7 @@ def api(action):
             return dict(job_id=job_id)
 
         try:
-            changes = wordfile.check(lines, cfg)
+            changes = wordfile.check(lines, cfg, ignore_words=ignore_words)
         except Exception as exc:
             logger.warning('AI check failed for user %s: %s', uid, type(exc).__name__)
             return dict(error='Pemeriksaan AI gagal. Periksa endpoint Chat Completions, model, API key, dan respons JSON.')
@@ -490,12 +567,35 @@ def api(action):
         statuses = json.loads(f['statuses'])
         if len(statuses) != len(changes) or any(s not in ('yes', 'no', '') for s in statuses):
             abort(400)
+        edits_raw = f.get('edits', '').strip()
+        if edits_raw:
+            edits = json.loads(edits_raw)
+            if not isinstance(edits, dict):
+                abort(400)
+            for k_str, new_val in edits.items():
+                try:
+                    idx_i = int(k_str)
+                except (TypeError, ValueError):
+                    abort(400)
+                if idx_i < 0 or idx_i >= len(changes) or not isinstance(new_val, str):
+                    abort(400)
+                cleaned = new_val.strip()
+                if not cleaned or len(cleaned) > 120 or '\n' in cleaned or '\r' in cleaned:
+                    abort(400)
+                changes[idx_i]['new'] = cleaned
         for c, s in zip(changes, statuses):
             c['status'] = s
         db().execute('update docs set changes=%s where id=%s', (json.dumps(changes), row['id']))
     elif action == 'download':
+        track = f.get('track_changes') == '1'
+        author = user['display_name'] or user['email'] or 'RafiKata'
         try:
-            data = wordfile.export(row['raw'], [c for c in changes if c.get('status') == 'yes'])
+            data = wordfile.export(
+                row['raw'],
+                [c for c in changes if c.get('status') == 'yes'],
+                track_changes=track,
+                author=author,
+            )
         except ValueError as exc:
             logger.warning('Export failed for doc %s: %s', row['id'], exc)
             return dict(error='Gagal mengekspor dokumen karena ketidaksesuaian posisi teks.'), 400

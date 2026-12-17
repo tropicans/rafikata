@@ -21,11 +21,11 @@
 
 ### Fitur & UX Review Dokumen
 
-- [ ] **UX-01**: Pengguna dapat menyunting teks saran perbaikan (`new`) secara inline di panel review sebelum menyetujuinya.
-- [ ] **UX-02**: Pengguna dapat menyetujui atau mengabaikan seluruh kemunculan kata yang sama (`old` -> `new`) dalam satu dokumen dengan satu aksi.
-- [ ] **UX-03**: Pengguna dapat menambahkan kata ke kamus pengecualian (*Ignore List*) per pengguna (dan admin untuk daftar global) sehingga kata tersebut tidak ditandai lagi pada pemeriksaan berikutnya.
-- [ ] **UX-04**: Pengguna dapat mengunduh hasil `.docx` dalam mode penggantian langsung atau mode *Track Changes* Word (`<w:ins>` / `<w:del>`).
-- [ ] **UX-05**: Riwayat dokumen menyimpan dan menampilkan waktu unggah (`created_at`) serta ringkasan jumlah saran/disetujui, dan menyediakan kotak pencarian/filter di beranda.
+- [x] **UX-01**: Pengguna dapat menyunting teks saran perbaikan (`new`) secara inline di panel review sebelum menyetujuinya.
+- [x] **UX-02**: Pengguna dapat menyetujui atau mengabaikan seluruh kemunculan kata yang sama (`old` -> `new`) dalam satu dokumen dengan satu aksi.
+- [x] **UX-03**: Pengguna dapat menambahkan kata ke kamus pengecualian (*Ignore List*) per pengguna (dan admin untuk daftar global) sehingga kata tersebut tidak ditandai lagi pada pemeriksaan berikutnya.
+- [x] **UX-04**: Pengguna dapat mengunduh hasil `.docx` dalam mode penggantian langsung atau mode *Track Changes* Word (`<w:ins>` / `<w:del>`).
+- [x] **UX-05**: Riwayat dokumen menyimpan dan menampilkan waktu unggah (`created_at`) serta ringkasan jumlah saran/disetujui, dan menyediakan kotak pencarian/filter di beranda.
 
 ### Database & Kualitas Kode
 
@@ -57,11 +57,11 @@
 | REL-02 | Phase 3 | Complete |
 | REL-03 | Phase 3 | Complete |
 | REL-04 | Phase 3 | Complete |
-| UX-01 | Phase 4 | Pending |
-| UX-02 | Phase 4 | Pending |
-| UX-03 | Phase 4 | Pending |
-| UX-04 | Phase 4 | Pending |
-| UX-05 | Phase 4 | Pending |
+| UX-01 | Phase 4 | Complete |
+| UX-02 | Phase 4 | Complete |
+| UX-03 | Phase 4 | Complete |
+| UX-04 | Phase 4 | Complete |
+| UX-05 | Phase 4 | Complete |
 
 ---
 *Last updated: 2026-12-17 after milestone v1.1 roadmap creation*
