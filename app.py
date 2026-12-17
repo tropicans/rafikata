@@ -1,4 +1,4 @@
-import os, io, json, secrets, re, atexit, ipaddress
+import os, io, json, secrets, re, atexit, ipaddress, logging, threading
 import psycopg
 import requests as http_requests
 from psycopg.rows import dict_row
@@ -10,6 +10,12 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 import wordfile
+
+logging.basicConfig(
+    level=os.getenv('LOG_LEVEL', 'INFO').upper(),
+    format='%(asctime)s %(levelname)s %(name)s: %(message)s',
+)
+logger = logging.getLogger('rafikata')
 
 ADMIN_EMAIL = 'admin@example.com'
 GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
@@ -257,7 +263,8 @@ def google_callback():
         if not resp.ok or not raw_id_token:
             return redirect('/?' + urlencode({'auth_error': 'failed'}))
         info = id_token.verify_oauth2_token(raw_id_token, google_requests.Request(), client_id)
-    except Exception:
+    except Exception as exc:
+        logger.warning('Google OAuth callback failed: %s', type(exc).__name__)
         return redirect('/?' + urlencode({'auth_error': 'failed'}))
     if not info.get('email_verified'):
         return redirect('/?' + urlencode({'auth_error': 'unverified'}))
@@ -364,7 +371,8 @@ def api(action):
                     api_key = s.get('ai_api_key', '').strip()
             try:
                 models = wordfile.list_models(endpoint, api_key)
-            except Exception:
+            except Exception as exc:
+                logger.warning('query_models failed for host %s: %s', urlsplit(endpoint).hostname, type(exc).__name__)
                 return dict(error='Gagal memuat daftar model dari endpoint. Periksa URL endpoint, API key, dan koneksi jaringan.')
             return dict(models=models)
         if action == 'save_ai':
@@ -387,6 +395,16 @@ def api(action):
                         (k, v),
                     )
             return {}
+    if action == 'job_status':
+        job_id = f.get('id', '').strip()
+        job = one(
+            'select id, status, total_batches, done_batches, doc_id, error from jobs where id=%s and owner=%s',
+            job_id,
+            uid,
+        )
+        if not job:
+            abort(404)
+        return dict(job)
     if action == 'upload':
         if f.get('sample'):
             name, raw = 'Laporan kegiatan.docx', wordfile.sample()
@@ -397,21 +415,68 @@ def api(action):
             return dict(error='Pilih berkas DOCX yang valid maksimal 10 MB.')
         try:
             lines = [r[0] for r in wordfile.parse(raw)[1]]
-        except Exception:
+        except Exception as exc:
+            logger.warning('DOCX parse failed for user %s: %s', uid, type(exc).__name__)
             return dict(error='Dokumen tidak terbaca. Gunakan DOCX berisi teks tanpa kata sandi, maksimal 100.000 karakter dan 5.000 paragraf.')
         if f.get('host', '') != (urlsplit(cfg['url']).hostname if cfg else ''):
             return dict(error='Pengaturan AI berubah. Muat ulang halaman.')
+
+        def save_doc(conn, doc_name, doc_raw, changes_list, mode_label):
+            ident = secrets.token_hex(16)
+            with conn.transaction():
+                conn.execute(
+                    'insert into docs(id,owner,name,raw,changes,mode) values(%s,%s,%s,%s,%s,%s)',
+                    (ident, uid, doc_name, doc_raw, json.dumps(changes_list), mode_label),
+                )
+                conn.execute(
+                    'delete from docs where owner=%s and id not in (select id from docs where owner=%s order by seq desc limit %s)',
+                    (uid, uid, MAX_DOCS_PER_USER),
+                )
+            return ident
+
+        if cfg and f.get('async') == '1':
+            job_id = secrets.token_hex(16)
+            total_batches = len(wordfile.batch_lines(lines))
+            db().execute(
+                'insert into jobs(id, owner, name, status, total_batches, done_batches) values(%s,%s,%s,%s,%s,%s)',
+                (job_id, uid, name, 'running', total_batches, 0),
+            )
+
+            def run_job():
+                try:
+                    with pool.connection() as conn:
+                        def on_progress(done, total):
+                            conn.execute(
+                                'update jobs set done_batches=%s, total_batches=%s, updated_at=now() where id=%s',
+                                (done, total, job_id),
+                            )
+
+                        changes = wordfile.check(lines, cfg, progress_cb=on_progress)
+                        doc_id = save_doc(conn, name, raw, changes, 'AI')
+                        conn.execute(
+                            'update jobs set status=%s, doc_id=%s, done_batches=%s, updated_at=now() where id=%s',
+                            ('done', doc_id, total_batches, job_id),
+                        )
+                except Exception as exc:
+                    logger.warning('Async AI job %s failed: %s', job_id, type(exc).__name__)
+                    try:
+                        with pool.connection() as conn:
+                            conn.execute(
+                                'update jobs set status=%s, error=%s, updated_at=now() where id=%s',
+                                ('error', 'Pemeriksaan AI gagal. Periksa endpoint Chat Completions, model, API key, dan respons JSON.', job_id),
+                            )
+                    except Exception:
+                        logger.exception('Failed to record job error for %s', job_id)
+
+            threading.Thread(target=run_job, daemon=True).start()
+            return dict(job_id=job_id)
+
         try:
             changes = wordfile.check(lines, cfg)
-        except Exception:
+        except Exception as exc:
+            logger.warning('AI check failed for user %s: %s', uid, type(exc).__name__)
             return dict(error='Pemeriksaan AI gagal. Periksa endpoint Chat Completions, model, API key, dan respons JSON.')
-        ident = secrets.token_hex(16)
-        with db().transaction():
-            db().execute('insert into docs(id,owner,name,raw,changes,mode) values(%s,%s,%s,%s,%s,%s)', (ident, uid, name, raw, json.dumps(changes), 'AI' if cfg else 'Kamus lokal'))
-            db().execute(
-                'delete from docs where owner=%s and id not in (select id from docs where owner=%s order by seq desc limit %s)',
-                (uid, uid, MAX_DOCS_PER_USER),
-            )
+        ident = save_doc(db(), name, raw, changes, 'AI' if cfg else 'Kamus lokal')
         return dict(id=ident)
     row = one('select * from docs where owner=%s and id=%s', uid, f['id'])
     if not row:
@@ -429,7 +494,11 @@ def api(action):
             c['status'] = s
         db().execute('update docs set changes=%s where id=%s', (json.dumps(changes), row['id']))
     elif action == 'download':
-        data = wordfile.export(row['raw'], [c for c in changes if c.get('status') == 'yes'])
+        try:
+            data = wordfile.export(row['raw'], [c for c in changes if c.get('status') == 'yes'])
+        except ValueError as exc:
+            logger.warning('Export failed for doc %s: %s', row['id'], exc)
+            return dict(error='Gagal mengekspor dokumen karena ketidaksesuaian posisi teks.'), 400
         return send_file(io.BytesIO(data), download_name='hasil.docx', as_attachment=True)
     else:
         abort(404)

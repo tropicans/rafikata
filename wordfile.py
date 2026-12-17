@@ -1,6 +1,9 @@
-import io, zipfile, json, re, requests
+import io, zipfile, json, re, time, logging, requests
 from lxml import etree as ET
 from docx import Document
+
+logger = logging.getLogger('rafikata')
+RETRY_STATUSES = {429, 502, 503, 504}
 
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 WORDS = dict(pair.split(':') for pair in """
@@ -63,9 +66,13 @@ def export(raw, changes):
     parts,rows = parse(raw)
     touched = set()
     for c in reversed(changes):
-        line,nodes,name = rows[c['p']]
+        p = c.get('p')
+        if not isinstance(p, int) or p < 0 or p >= len(rows):
+            raise ValueError(f'Invalid paragraph index: {p}')
+        line,nodes,name = rows[p]
         a,b = c['a'],c['a']+len(c['old'])
-        assert line[a:b]==c['old']
+        if a < 0 or b > len(line) or line[a:b] != c['old']:
+            raise ValueError(f'Offset mismatch at paragraph {p}')
         for start,n in nodes:
             t = n.text or ''
             lo,hi = max(0,a-start),min(len(t),b-start)
@@ -136,7 +143,7 @@ def _parse_fixes(raw_text):
         raise ValueError('Invalid fixes list')
     return fixes
 
-def ask(cfg,batch):
+def ask(cfg, batch, max_retries=3, backoff_base=1.0):
     body = dict(
         model=cfg['model'],
         temperature=0,
@@ -145,27 +152,54 @@ def ask(cfg,batch):
     headers = {'Content-Type':'application/json'}
     if cfg['key']:
         headers['Authorization']='Bearer '+cfg['key']
-    resp = requests.post(chat_url(cfg['url']), json=body, headers=headers, timeout=60, allow_redirects=False)
-    resp.raise_for_status()
-    result = resp.json()['choices'][0]['message']['content']
-    return _parse_fixes(result)
+    url = chat_url(cfg['url'])
+    for attempt in range(max_retries + 1):
+        try:
+            resp = requests.post(url, json=body, headers=headers, timeout=60, allow_redirects=False)
+            if resp.status_code in RETRY_STATUSES and attempt < max_retries:
+                delay = backoff_base * (2 ** attempt)
+                logger.warning('AI endpoint returned %s; retrying in %.2fs (attempt %d/%d)', resp.status_code, delay, attempt + 1, max_retries)
+                time.sleep(delay)
+                continue
+            resp.raise_for_status()
+            result = resp.json()['choices'][0]['message']['content']
+            return _parse_fixes(result)
+        except requests.RequestException as exc:
+            if attempt >= max_retries:
+                raise
+            delay = backoff_base * (2 ** attempt)
+            logger.warning('AI request error (%s); retrying in %.2fs (attempt %d/%d)', type(exc).__name__, delay, attempt + 1, max_retries)
+            time.sleep(delay)
 
-def check(lines,cfg):
-    changes = {}
-    batches, batch, size = [],{},0
-    for i,line in enumerate(lines):
-        if size+len(line)>6000 and batch:
+
+def batch_lines(lines, max_chars=6000):
+    batches, batch, size = [], {}, 0
+    for i, line in enumerate(lines):
+        if size + len(line) > max_chars and batch:
             batches.append(batch)
-            batch,size = {},0
-        batch[i]=line
-        size+=len(line)
-    for group in batches+[batch]:
+            batch, size = {}, 0
+        batch[i] = line
+        size += len(line)
+    batches.append(batch)
+    return batches
+
+
+def check(lines, cfg, progress_cb=None, ignore_words=None):
+    changes = {}
+    ignored = {w.strip().lower() for w in (ignore_words or ()) if w and w.strip()}
+    batches = batch_lines(lines)
+    total = len(batches)
+    if progress_cb:
+        progress_cb(0, total)
+    for b_idx, group in enumerate(batches, 1):
         if cfg:
-            fixes = ask(cfg,group)
+            fixes = ask(cfg, group)
         else:
             fixes = []
             for i,line in group.items():
                 for word in set(re.findall(r'\w+',line)):
+                    if word.lower() in ignored:
+                        continue
                     new = WORDS.get(word.lower())
                     if new:
                         new = new.replace('_',' ')
@@ -180,10 +214,14 @@ def check(lines,cfg):
             old, new = fix.get('old'), fix.get('new')
             if not isinstance(old, str) or not isinstance(new, str):
                 continue
+            if old.lower() in ignored:
+                continue
             if i not in group or old==new or not re.fullmatch(r"[\w’'-]{1,80}",old) or not re.fullmatch(r"[\w’'-]{1,80}(?: [\w’'-]{1,40})?",new):
                 continue
             for m in re.finditer(r'(?<!\w)'+re.escape(old)+r'(?!\w)',group[i]):
                 changes[i,m.start()] = dict(p=i,a=m.start(),old=old,new=new)
+        if progress_cb:
+            progress_cb(b_idx, total)
     out,prev = [],(-1,0)
     for k,c in sorted(changes.items()):
         if k>=prev:

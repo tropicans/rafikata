@@ -290,11 +290,31 @@ async function upload(file, sample = false) {
   const fileInput = $('input[type=file]')
   if (fileInput) fileInput.value = ''
   try {
-    const result = await api('upload', { ...(sample ? { sample: 1 } : { file }), host: state.host || '' })
-    await openDoc(result.id)
+    const result = await api('upload', { ...(sample ? { sample: 1 } : { file }), host: state.host || '', ...(state.ai ? { async: 1 } : {}) })
+    let docId = result.id
+    if (result.job_id) {
+      while (true) {
+        await new Promise(r => setTimeout(r, 600))
+        const job = await api('job_status', { id: result.job_id })
+        if (statusEl && job.total_batches) {
+          statusEl.textContent = 'Sedang memeriksa ejaan dokumen (batch ' + job.done_batches + ' dari ' + job.total_batches + ')…'
+        }
+        if (job.status === 'done') {
+          docId = job.doc_id
+          break
+        }
+        if (job.status === 'error') {
+          throw Error(job.error || 'Pemeriksaan AI gagal.')
+        }
+      }
+    }
+    await openDoc(docId)
     note('')
   } finally {
-    if (statusEl) statusEl.hidden = true
+    if (statusEl) {
+      statusEl.hidden = true
+      statusEl.textContent = 'Sedang memeriksa ejaan dokumen…'
+    }
   }
 }
 

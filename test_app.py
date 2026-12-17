@@ -188,5 +188,49 @@ for bad_url in ['ftp://example.com', 'http://169.254.169.254/latest/meta-data', 
     r_bad = c.post('/api/save_ai', headers={'X-Rafi': '1'}, data={'endpoint': bad_url, 'api_key': '', 'model': ''})
     assert r_bad.json.get('error'), bad_url
 
+# Phase 3: Reliability tests (REL-01..REL-04)
+# REL-01: Async AI job & /api/job_status polling
+post('save_ai', endpoint=endpoint_base, api_key='', model='test-model')
+google_login_as('user@gmail.com', 'User Satu')
+job_res = post('upload', sample=1, host='127.0.0.1', **{'async': 1})
+assert 'job_id' in job_res
+import time
+for _ in range(30):
+    st_job = post('job_status', id=job_res['job_id'])
+    if st_job['status'] == 'done':
+        break
+    time.sleep(0.05)
+assert st_job['status'] == 'done' and st_job['doc_id']
+assert len(post('open', id=st_job['doc_id'])['changes']) == 1
+
+# REL-02: ask() retries on 429/503 with backoff
+class FlakyResp:
+    def __init__(self, code, data=None):
+        self.status_code = code
+        self._data = data or {}
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise wordfile.requests.HTTPError(response=self)
+    def json(self):
+        return self._data
+
+calls = []
+def flaky_post(*args, **kwargs):
+    calls.append(1)
+    if len(calls) < 3:
+        return FlakyResp(429)
+    return FlakyResp(200, {'choices': [{'message': {'content': '{"fixes":[]}'}}]})
+
+with patch('wordfile.requests.post', side_effect=flaky_post):
+    assert wordfile.ask({'url': endpoint_base, 'model': 'test-model', 'key': 'k'}, {0: 'halo'}, max_retries=2, backoff_base=0.01) == []
+assert len(calls) == 3
+
+# REL-04: export() raises ValueError on offset mismatch (not AssertionError)
+try:
+    wordfile.export(wordfile.sample(), [{'p': 0, 'a': 0, 'old': 'WRONG_WORD', 'new': 'x'}])
+    assert False, 'Expected ValueError'
+except ValueError:
+    pass
+
 server.shutdown()
-print('OK: Google login, admin panel, AI model query, DOCX, Phase 1 DB/quota, Phase 2 Security')
+print('OK: Google login, admin panel, AI model query, DOCX, Phase 1-3')

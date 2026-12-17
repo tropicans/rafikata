@@ -7,10 +7,10 @@
 
 ### Keandalan & Performa AI
 
-- [ ] **REL-01**: Pemeriksaan AI pada dokumen berjalan asinkron di background dengan tracking progres per batch dan polling dari UI agar dokumen besar tidak memicu timeout HTTP.
-- [ ] **REL-02**: Pemanggilan endpoint AI (`ask()`) menerapkan retry dengan exponential backoff untuk error sementara (`429`, `502`, `503`, timeout/koneksi).
-- [ ] **REL-03**: Server mencatat error penting (OAuth callback, `query_models`, `upload`/AI check, `export`) menggunakan `logging` terstruktur tanpa membocorkan kredensial.
-- [ ] **REL-04**: Fungsi `wordfile.export()` mengganti `assert` dengan validasi offset eksplisit yang aman dan mengembalikan error terkendali jika terjadi ketidakcocokan.
+- [x] **REL-01**: Pemeriksaan AI pada dokumen berjalan asinkron di background dengan tracking progres per batch dan polling dari UI agar dokumen besar tidak memicu timeout HTTP.
+- [x] **REL-02**: Pemanggilan endpoint AI (`ask()`) menerapkan retry dengan exponential backoff untuk error sementara (`429`, `502`, `503`, timeout/koneksi).
+- [x] **REL-03**: Server mencatat error penting (OAuth callback, `query_models`, `upload`/AI check, `export`) menggunakan `logging` terstruktur tanpa membocorkan kredensial.
+- [x] **REL-04**: Fungsi `wordfile.export()` mengganti `assert` dengan validasi offset eksplisit yang aman dan mengembalikan error terkendali jika terjadi ketidakcocokan.
 
 ### Keamanan & Konfigurasi
 
@@ -53,10 +53,10 @@
 | SEC-02 | Phase 2 | Complete |
 | SEC-03 | Phase 2 | Complete |
 | SEC-04 | Phase 2 | Complete |
-| REL-01 | Phase 3 | Pending |
-| REL-02 | Phase 3 | Pending |
-| REL-03 | Phase 3 | Pending |
-| REL-04 | Phase 3 | Pending |
+| REL-01 | Phase 3 | Complete |
+| REL-02 | Phase 3 | Complete |
+| REL-03 | Phase 3 | Complete |
+| REL-04 | Phase 3 | Complete |
 | UX-01 | Phase 4 | Pending |
 | UX-02 | Phase 4 | Pending |
 | UX-03 | Phase 4 | Pending |
