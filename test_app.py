@@ -160,5 +160,33 @@ with patch.object(app_module, 'MAX_DOCS_PER_USER', 2):
     user_doc_ids = [d['id'] for d in post('state')['docs']]
     assert len(user_doc_ids) == 2 and d3 in user_doc_ids and d2 in user_doc_ids and d1 not in user_doc_ids
 
+# Phase 2: Security tests (SEC-01..SEC-04)
+# SEC-01: admin_data masks API key; save_ai preserves key when blank; query_models falls back to saved key
+post('logout')
+google_login_as('admin@example.com', 'Admin Utama')
+adm = post('admin_data')
+assert adm['ai']['has_api_key'] is True
+assert adm['ai']['api_key'] == 'tes••••cret', adm['ai']['api_key']
+post('save_ai', endpoint=endpoint_base, api_key='', model='gpt-4o-mini')
+with app.app_context():
+    assert app_module.ai_config()['key'] == 'test_secret'
+assert post('query_models', endpoint=endpoint_base, api_key='')['models'] == ['gpt-4o-mini', 'test-model']
+
+# SEC-02: Session cookie HttpOnly and adaptive Secure over HTTPS proxy
+r_https = c.post('/api/logout', headers={'X-Rafi': '1', 'CF-Visitor': '{"scheme":"https"}'})
+set_cookie = r_https.headers.get('Set-Cookie', '')
+assert 'HttpOnly' in set_cookie and 'Secure' in set_cookie, set_cookie
+
+# SEC-03: Reject non-ZIP file disguised as .docx
+google_login_as('user@gmail.com', 'User Satu')
+bad_docx = c.post('/api/upload', headers={'X-Rafi': '1'}, data={'file': (io.BytesIO(b'not-a-zip'), 'fake.docx'), 'host': '127.0.0.1'})
+assert bad_docx.status_code == 200 and bad_docx.json.get('error')
+
+# SEC-04: Reject cloud metadata & non-HTTP(S) AI endpoints
+google_login_as('admin@example.com', 'Admin Utama')
+for bad_url in ['ftp://example.com', 'http://169.254.169.254/latest/meta-data', 'http://metadata.google.internal/computeMetadata/v1']:
+    r_bad = c.post('/api/save_ai', headers={'X-Rafi': '1'}, data={'endpoint': bad_url, 'api_key': '', 'model': ''})
+    assert r_bad.json.get('error'), bad_url
+
 server.shutdown()
-print('OK: Google login, admin panel, AI model query, DOCX, Phase 1 DB/quota')
+print('OK: Google login, admin panel, AI model query, DOCX, Phase 1 DB/quota, Phase 2 Security')

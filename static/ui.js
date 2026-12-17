@@ -240,7 +240,8 @@ async function settings() {
     '<small class="field-hint">Kosongkan endpoint untuk menggunakan kamus lokal terbatas.</small>' +
     '<label>API Key' +
     '<div class="input-row">' +
-    '<input type="password" name="api_key" id="ai-api-key" value="' + esc(data.ai.api_key) + '" placeholder="sk-...">' +
+    '<input type="password" name="api_key" id="ai-api-key" value="" placeholder="' +
+    (data.ai.has_api_key ? 'Tersimpan: ' + esc(data.ai.api_key) + ' (kosongkan jika tetap)' : 'sk-...') + '">' +
     btn('toggle_key', 'Lihat', '', 'aria-pressed="false"') +
     '</div>' +
     '</label>' +

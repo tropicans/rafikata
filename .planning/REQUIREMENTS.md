@@ -14,10 +14,10 @@
 
 ### Keamanan & Konfigurasi
 
-- [ ] **SEC-01**: Endpoint `admin_data` mengembalikan `ai_api_key` dalam bentuk tersamar (masked), dan `save_ai` hanya memperbarui key di database bila admin mengirim nilai baru.
-- [ ] **SEC-02**: Konfigurasi Flask mengaktifkan `SESSION_COOKIE_HTTPONLY=True` dan `SESSION_COOKIE_SECURE` secara adaptif saat request datang melalui HTTPS/proxy.
-- [ ] **SEC-03**: Endpoint `upload` memvalidasi *magic bytes* ZIP (`PK\x03\x04`) pada berkas yang diunggah selain memeriksa ekstensi `.docx`.
-- [ ] **SEC-04**: Validasi URL endpoint AI pada `query_models` dan `save_ai` menolak skema non-HTTP(S) serta host metadata cloud internal (mis. `169.254.169.254`), sambil tetap mengizinkan endpoint lokal yang sah seperti `host.docker.internal` atau `127.0.0.1` untuk pengujian.
+- [x] **SEC-01**: Endpoint `admin_data` mengembalikan `ai_api_key` dalam bentuk tersamar (masked), dan `save_ai` hanya memperbarui key di database bila admin mengirim nilai baru.
+- [x] **SEC-02**: Konfigurasi Flask mengaktifkan `SESSION_COOKIE_HTTPONLY=True` dan `SESSION_COOKIE_SECURE` secara adaptif saat request datang melalui HTTPS/proxy.
+- [x] **SEC-03**: Endpoint `upload` memvalidasi *magic bytes* ZIP (`PK\x03\x04`) pada berkas yang diunggah selain memeriksa ekstensi `.docx`.
+- [x] **SEC-04**: Validasi URL endpoint AI pada `query_models` dan `save_ai` menolak skema non-HTTP(S) serta host metadata cloud internal (mis. `169.254.169.254`), sambil tetap mengizinkan endpoint lokal yang sah seperti `host.docker.internal` atau `127.0.0.1` untuk pengujian.
 
 ### Fitur & UX Review Dokumen
 
@@ -49,10 +49,10 @@
 | DB-01 | Phase 1 | Complete |
 | DB-02 | Phase 1 | Complete |
 | DB-03 | Phase 1 | Complete |
-| SEC-01 | Phase 2 | Pending |
-| SEC-02 | Phase 2 | Pending |
-| SEC-03 | Phase 2 | Pending |
-| SEC-04 | Phase 2 | Pending |
+| SEC-01 | Phase 2 | Complete |
+| SEC-02 | Phase 2 | Complete |
+| SEC-03 | Phase 2 | Complete |
+| SEC-04 | Phase 2 | Complete |
 | REL-01 | Phase 3 | Pending |
 | REL-02 | Phase 3 | Pending |
 | REL-03 | Phase 3 | Pending |

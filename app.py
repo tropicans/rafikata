@@ -1,10 +1,11 @@
-import os, io, json, secrets, re, atexit
+import os, io, json, secrets, re, atexit, ipaddress
 import psycopg
 import requests as http_requests
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from urllib.parse import urlsplit, urlencode
 from flask import Flask, request, session, g, abort, send_file, redirect, url_for
+from flask.sessions import SecureCookieSessionInterface
 from werkzeug.middleware.proxy_fix import ProxyFix
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
@@ -14,13 +15,32 @@ ADMIN_EMAIL = 'admin@example.com'
 GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 
+def is_https_request():
+    forwarded_proto = request.headers.get('X-Forwarded-Proto', '').lower().split(',')[0].strip()
+    cf_visitor = request.headers.get('CF-Visitor', '')
+    cf_https = False
+    if cf_visitor:
+        try:
+            cf_https = str(json.loads(cf_visitor).get('scheme', '')).lower() == 'https'
+        except (ValueError, TypeError, AttributeError):
+            cf_https = '"https"' in cf_visitor.lower()
+    return request.is_secure or forwarded_proto == 'https' or cf_https
+
+
+class AdaptiveSessionInterface(SecureCookieSessionInterface):
+    def get_cookie_secure(self, app):
+        return is_https_request()
+
+
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 app.config.update(
     SECRET_KEY=os.environ['SESSION_SECRET'],
     MAX_CONTENT_LENGTH=11 * 1024**2,
+    SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',
 )
+app.session_interface = AdaptiveSessionInterface()
 
 
 def google_creds():
@@ -152,16 +172,39 @@ def index():
 
 def google_redirect_uri():
     """Return the Google OAuth callback URL, honoring proxy HTTPS headers."""
-    forwarded_proto = request.headers.get('X-Forwarded-Proto', '').lower().split(',')[0].strip()
-    cf_visitor = request.headers.get('CF-Visitor', '')
-    cf_https = False
-    if cf_visitor:
-        try:
-            cf_https = str(json.loads(cf_visitor).get('scheme', '')).lower() == 'https'
-        except (ValueError, TypeError, AttributeError):
-            cf_https = '"https"' in cf_visitor.lower()
-    scheme = 'https' if (request.is_secure or forwarded_proto == 'https' or cf_https) else request.scheme
+    scheme = 'https' if is_https_request() else request.scheme
     return url_for('google_callback', _external=True, _scheme=scheme)
+
+
+def mask_api_key(key):
+    key = (key or '').strip()
+    if not key:
+        return ''
+    if len(key) <= 6:
+        return '••••'
+    return key[:3] + '••••' + key[-4:]
+
+
+BLOCKED_AI_HOSTS = {'metadata.google.internal', 'metadata.goog', '0.0.0.0'}
+
+
+def validate_ai_endpoint(url):
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return 'URL endpoint tidak valid.'
+    if parts.scheme not in ('http', 'https') or not parts.hostname:
+        return 'Masukkan URL endpoint yang diawali http:// atau https://.'
+    host = parts.hostname.lower().rstrip('.')
+    if host in BLOCKED_AI_HOSTS:
+        return 'Host endpoint AI tidak diizinkan.'
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_link_local or ip.is_unspecified:
+            return 'Alamat IP endpoint AI tidak diizinkan.'
+    except ValueError:
+        pass
+    return None
 
 
 @app.get('/auth/google')
@@ -270,11 +313,13 @@ def api(action):
                     'select id, email, display_name, is_admin from users where email is not null order by is_admin desc, email asc'
                 )
             ]
+            raw_key = s.get('ai_api_key', '')
             return dict(
                 users=users,
                 ai=dict(
                     endpoint=s.get('ai_endpoint', ''),
-                    api_key=s.get('ai_api_key', ''),
+                    api_key=mask_api_key(raw_key),
+                    has_api_key=bool(raw_key.strip()),
                     model=s.get('ai_model', ''),
                 ),
             )
@@ -310,8 +355,13 @@ def api(action):
         if action == 'query_models':
             endpoint = f.get('endpoint', '').strip()
             api_key = f.get('api_key', '').strip()
-            if not endpoint.startswith(('http://', 'https://')):
-                return dict(error='Masukkan URL endpoint yang diawali http:// atau https://.')
+            err = validate_ai_endpoint(endpoint)
+            if err:
+                return dict(error=err)
+            if not api_key:
+                s = get_settings()
+                if endpoint == s.get('ai_endpoint', '').strip():
+                    api_key = s.get('ai_api_key', '').strip()
             try:
                 models = wordfile.list_models(endpoint, api_key)
             except Exception:
@@ -321,8 +371,15 @@ def api(action):
             endpoint = f.get('endpoint', '').strip()
             api_key = f.get('api_key', '').strip()
             model = f.get('model', '').strip()
-            if endpoint and not endpoint.startswith(('http://', 'https://')):
-                return dict(error='URL endpoint harus diawali http:// atau https://.')
+            if endpoint:
+                err = validate_ai_endpoint(endpoint)
+                if err:
+                    return dict(error=err)
+            s = get_settings()
+            if not endpoint:
+                api_key = ''
+            elif not api_key:
+                api_key = s.get('ai_api_key', '').strip()
             with db().transaction():
                 for k, v in (('ai_endpoint', endpoint), ('ai_api_key', api_key), ('ai_model', model)):
                     db().execute(
@@ -336,8 +393,8 @@ def api(action):
         else:
             file = request.files['file']
             name, raw = file.filename, file.read()
-        if not name.lower().endswith('.docx') or len(raw) > 10485760:
-            return dict(error='Pilih berkas DOCX maksimal 10 MB.')
+        if not name.lower().endswith('.docx') or len(raw) > 10485760 or raw[:4] != b'PK\x03\x04':
+            return dict(error='Pilih berkas DOCX yang valid maksimal 10 MB.')
         try:
             lines = [r[0] for r in wordfile.parse(raw)[1]]
         except Exception:
