@@ -568,9 +568,11 @@ form button.primary {
 
 .panel-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 
 .panel-head h3 {
@@ -787,9 +789,15 @@ form button.primary {
 /* Settings */
 .settings {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
   align-items: start;
+}
+
+@media (max-width: 760px) {
+  .settings {
+    grid-template-columns: 1fr;
+  }
 }
 
 .user-list {
@@ -840,8 +848,11 @@ form button.primary {
   min-width: 0;
 }
 
-.input-row button {
+.input-row button,
+form .input-row button {
+  width: auto;
   min-height: 44px;
+  margin-top: 0;
   flex-shrink: 0;
 }
 
@@ -964,6 +975,15 @@ form button.primary {
   flex: 1;
 }
 
+.doc-meta .item-open {
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 0;
+  width: fit-content;
+  max-width: 100%;
+}
+
 .doc-meta small {
   color: var(--ink-muted);
   font-size: 12.5px;
@@ -973,17 +993,22 @@ form button.primary {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
-.search-input {
+.search-input,
+input.search-input {
+  width: auto;
+  min-width: 200px;
+  min-height: 36px;
   padding: 6px 10px;
+  margin: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
   color: var(--ink);
   font: inherit;
   font-size: 13.5px;
-  min-width: 180px;
 }
 
 .ignore-panel {
@@ -992,19 +1017,28 @@ form button.primary {
 
 .ignore-form {
   display: flex;
+  align-items: center;
   gap: 8px;
-  padding: 12px 16px;
+  margin: 0 0 12px;
 }
 
 .ignore-form input {
   flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.ignore-form button {
+  width: auto;
+  min-height: 44px;
+  margin-top: 0;
+  flex-shrink: 0;
 }
 
 .chip-list {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 0 16px 14px;
 }
 
 .chip {
@@ -1026,6 +1060,7 @@ form button.primary {
   padding: 0 2px;
   font-size: 15px;
   line-height: 1;
+  min-height: 0;
 }
 
 .chip-del:hover {
@@ -1033,14 +1068,22 @@ form button.primary {
 }
 
 .global-ignore {
-  padding: 4px 16px 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
-.global-ignore .chip-list {
-  padding: 6px 0 0;
+.global-ignore .field-hint,
+.user-list .field-hint,
+.ignore-panel .field-hint {
+  margin: 0 0 8px;
 }
 
-.inline-fix-input {
+.inline-fix-input,
+input.inline-fix-input {
+  width: 160px;
+  min-height: 32px;
+  margin: 0;
   padding: 3px 8px;
   border: 1px solid var(--ok-line);
   border-radius: var(--radius-sm);
@@ -1048,7 +1091,6 @@ form button.primary {
   color: var(--ok-ink);
   font: inherit;
   font-weight: 600;
-  width: 150px;
 }
 
 .track-toggle {
