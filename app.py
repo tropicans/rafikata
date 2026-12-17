@@ -4,6 +4,7 @@ import requests as http_requests
 from psycopg.rows import dict_row
 from urllib.parse import urlsplit, urlencode
 from flask import Flask, request, session, g, abort, send_file, redirect, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 import wordfile
@@ -13,6 +14,7 @@ GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 app.config.update(
     SECRET_KEY=os.environ['SESSION_SECRET'],
     MAX_CONTENT_LENGTH=11 * 1024**2,
