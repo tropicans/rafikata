@@ -52,12 +52,27 @@
       "number": "10",
       "name": "UX Polish & Regression",
       "status": "complete"
+    },
+    {
+      "number": "11",
+      "name": "Mobile Labels",
+      "status": "complete"
+    },
+    {
+      "number": "12",
+      "name": "Compact Review",
+      "status": "complete"
+    },
+    {
+      "number": "13",
+      "name": "Keyboard & Journey Validation",
+      "status": "human_needed"
     }
   ],
   "next": {
-    "command": "$gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "$gsd-verify-work 13",
+    "label": "Uji perangkat dan akun nyata",
+    "reason": "Validasi manual fase 13 tertunda"
   },
-  "updated_at": "2026-12-18T08:49:46.228Z"
+  "updated_at": "2026-12-18T08:55:49.442846+00:00"
 }
