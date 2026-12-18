@@ -3,6 +3,31 @@ const main = $('main')
 const nav = $('nav')
 const toast = $('#toast')
 const themeBtn = $('#theme-toggle')
+const accountToggle = $('#account-toggle')
+const mobileLayout = matchMedia('(max-width:760px)')
+
+function closeMenu() {
+  accountToggle.setAttribute('aria-expanded', 'false')
+}
+
+function arrangeAccount() {
+  closeMenu()
+  const compact = mobileLayout.matches && !!state?.name
+  accountToggle.hidden = !compact
+  if (compact) nav.append(themeBtn)
+  else nav.after(themeBtn)
+}
+
+accountToggle.onclick = () => {
+  accountToggle.setAttribute('aria-expanded', String(accountToggle.getAttribute('aria-expanded') !== 'true'))
+}
+mobileLayout.addEventListener('change', arrangeAccount)
+document.addEventListener('click', e => {
+  if (!accountToggle.contains(e.target) && (!nav.contains(e.target) || e.target.closest('[data-act]'))) closeMenu()
+})
+document.addEventListener('focusin', e => {
+  if (!e.target.closest('.header-controls')) closeMenu()
+})
 
 let state, doc, idx, timer, busy = false
 
@@ -157,6 +182,7 @@ async function home() {
   state = await api('state')
   nav.innerHTML = ''
   if (!state.name) {
+    arrangeAccount()
     const errText = authErrCode && AUTH_ERRORS[authErrCode] ? AUTH_ERRORS[authErrCode](authErrEmail) : ''
     const configWarn = !state.google_ready && !errText
       ? '<div class="form-error" role="status">GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET belum diatur di .env.</div>'
@@ -185,6 +211,7 @@ async function home() {
     (state.admin ? btn('settings', 'Pengaturan', 'link') : '') +
     '<span class="nav-user">' + esc(state.name) + '</span>' +
     btn('logout', 'Keluar')
+  arrangeAccount()
 
   const engineInfo = state.ai
     ? 'Pemeriksaan AI aktif (' + esc(state.host) + ')'
@@ -584,6 +611,13 @@ async function decide(act) {
 }
 
 document.onkeydown = e => {
+  if (accountToggle.getAttribute('aria-expanded') === 'true') {
+    if (e.key === 'Escape') {
+      closeMenu()
+      accountToggle.focus()
+    }
+    return
+  }
   if (e.key === 'Escape' && !toast.hidden) {
     note('', true)
     return
