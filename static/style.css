@@ -1227,3 +1227,27 @@ input.inline-fix-input {
   #lines .pair + .pair { border-top: 2px solid var(--border); }
   #lines .pair .right { background: var(--bg-subtle); }
 }
+
+.review-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.review-nav [data-act="compact"] { order: 1; margin-left: auto; }
+.compact #review-details { display: none; }
+.compact .review-nav { margin: 0; }
+.compact .controls { padding-block: 4px; }
+.compact .bar { display: contents; }
+.compact .bar .controls { position: sticky; top: 0; z-index: 5; }
+@media (max-width: 760px) {
+  .review-nav { gap: 4px; }
+  .review-nav .counter { flex: 1; text-align: center; white-space: nowrap; }
+  .review-nav [data-act="prev"], .review-nav [data-act="next"] {
+    font-size: 0;
+    min-width: 44px;
+  }
+  .review-nav [data-act="prev"]::before { content: "←"; font-size: 20px; }
+  .review-nav [data-act="next"]::before { content: "→"; font-size: 20px; }
+  .review-nav [data-act="compact"] { order: 0; }
+}

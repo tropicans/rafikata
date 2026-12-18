@@ -442,6 +442,8 @@ async function upload(file, sample = false) {
 
 async function openDoc(id) {
   doc = await api('open', { id })
+  doc.drafts = new Map()
+  doc.compact = false
   idx = Math.max(0, doc.changes.findIndex(c => !c.status))
   doc.groups = doc.lines.map(() => [])
   doc.changes.forEach((c, i) => doc.groups[c.p].push(i))
@@ -478,11 +480,11 @@ function revealSuggestion(readParagraph = false) {
   if (!active) return
   const controls = $('.controls')
   const mobile = mobileLayout.matches
-  const dock = mobile && !$('.bar').classList.contains('finished') ? controls : $('.bar')
+  const dock = doc.compact || (mobile && !$('.bar').classList.contains('finished')) ? controls : $('.bar')
   // Keep short landscape screens scrollable even with long explanations.
   dock.classList.toggle('undocked', dock.offsetHeight > innerHeight * 0.72)
   const highlight = $('.context-preview mark')
-  if (mobile && highlight) highlight.parentElement.scrollTop = Math.max(0, highlight.offsetTop - 18)
+  if (!doc.compact && mobile && highlight) highlight.parentElement.scrollTop = Math.max(0, highlight.offsetTop - 18)
   const pinned = getComputedStyle(dock).position === 'sticky'
   if (readParagraph || pinned) {
     const top = pinned ? dock.offsetHeight : 0
@@ -493,6 +495,53 @@ function revealSuggestion(readParagraph = false) {
   }
   if (readParagraph) active.focus({preventScroll: true})
 }
+
+// Mobile keyboards can shrink the visual viewport without resizing the page.
+function keepEditorVisible() {
+  const input = $('#custom-new')
+  if (!mobileLayout.matches || !input || document.activeElement !== input) return
+  const viewport = window.visualViewport
+  const height = viewport?.height ?? innerHeight
+  const top = viewport?.offsetTop ?? 0
+  const panel = $('.controls')
+  panel.classList.toggle('undocked', panel.offsetHeight > height * 0.72)
+  const box = input.getBoundingClientRect()
+  const bottom = $('[data-act="yes"]').getBoundingClientRect().bottom
+  if (box.top < top + 8 || bottom > top + height - 8) {
+    window.scrollBy(0, box.top - top - 12)
+  }
+}
+window.visualViewport?.addEventListener('resize', keepEditorVisible)
+window.addEventListener('resize', keepEditorVisible)
+main.addEventListener('focusin', e => {
+  if (e.target.id === 'custom-new') requestAnimationFrame(keepEditorVisible)
+})
+main.addEventListener('focusout', e => {
+  if (e.target.id === 'custom-new') {
+    const panel = e.target.closest('.controls')
+    requestAnimationFrame(() => {
+      if (panel.isConnected && panel.offsetHeight <= innerHeight * 0.72) panel.classList.remove('undocked')
+    })
+  }
+})
+
+function setCompact(compact) {
+  const panel = $('.controls')
+  const toggle = panel.querySelector('[data-act="compact"]')
+  const anchor = $('.paper')
+  const oldTop = anchor.getBoundingClientRect().top
+  doc.compact = compact
+  $('.review').classList.toggle('compact', compact)
+  toggle.setAttribute('aria-expanded', String(!compact))
+  toggle.textContent = compact ? 'Buka panel' : 'Ringkas'
+  // Preserve the reading position even when the panel is pinned.
+  window.scrollBy(0, anchor.getBoundingClientRect().top - oldTop)
+  toggle.focus({preventScroll: true})
+}
+
+main.addEventListener('input', e => {
+  if (e.target.id === 'custom-new') doc.drafts.set(idx, e.target.value)
+})
 
 function draw() {
   const track = $('#track-changes')?.checked
@@ -515,15 +564,18 @@ function draw() {
 
   const controlsHtml = c
     ? '<div class="controls" tabindex="-1" aria-label="Kontrol koreksi" role="group">' +
-      contextPreview(c) +
-      '<div class="row">' +
-      '<div class="actions">' +
+      '<div class="review-nav">' +
+      btn('compact', doc.compact ? 'Buka panel' : 'Ringkas', 'link', 'aria-controls="review-details" aria-expanded="' + !doc.compact + '"') +
       btn('prev', 'Sebelumnya', '', 'aria-label="Saran sebelumnya"') +
       '<span class="counter">' + (idx + 1) + ' / ' + cs.length + '</span>' +
       btn('next', 'Berikutnya', '', 'aria-label="Saran berikutnya"') +
+      '</div>' +
+      '<div id="review-details">' +
+      contextPreview(c) +
+      '<div class="row"><div class="actions">' +
       '<span class="diff-pair"><span class="diff-old">' + esc(vis(c.old)) + '</span> <span aria-hidden="true">-></span> ' +
       (!c.status
-        ? '<input type="text" id="custom-new" class="inline-fix-input" value="' + esc(c.new) + '" maxlength="120" aria-label="Sunting saran perbaikan">'
+        ? '<input type="text" id="custom-new" class="inline-fix-input" value="' + esc(doc.drafts.get(idx) ?? c.new) + '" maxlength="120" aria-label="Sunting saran perbaikan">'
         : '<span class="diff-new">' + esc(vis(c.new, true)) + '</span>') +
       '</span>' +
       (c.cat || c.reason ? '<small class="diff-reason">' + esc(c.cat || '') + (c.reason ? ' — ' + esc(c.reason) : '') + '</small>' : '') +
@@ -537,10 +589,11 @@ function draw() {
           btn('yes', 'Setujui', 'primary')) +
       '</div>' +
       '</div>' +
-      '<div class="kbd-hint">Pintasan: panah kiri/kanan untuk pindah saran, Y untuk setujui, N untuk abaikan.</div>' +
+      '<div class="kbd-hint">Pintasan: panah kiri/kanan untuk pindah saran, Y untuk setujui, N untuk abaikan.</div></div>' +
       '</div>'
     : ''
 
+  $('.review').classList.toggle('compact', doc.compact)
   $('.bar').classList.toggle('finished', !pending)
   $('.bar').classList.remove('undocked')
   $('.bar').innerHTML =
@@ -585,7 +638,7 @@ function draw() {
   const controls = $('.controls')
   const restore = ['prev', 'next'].includes(previous)
     ? controls.querySelector('[data-act="' + previous + '"]') : null
-  const completed = !pending && !restore && previous !== 'select'
+  const completed = !doc.compact && !pending && !restore && previous !== 'select'
   const target = completed ? $('[data-act="download"]') : (restore || controls)
   target.focus({preventScroll: true})
   revealSuggestion()
@@ -617,6 +670,7 @@ async function decide(act) {
   await api('save', payload)
   cs.forEach((x, i) => {
     x.status = statuses[i]
+    if (x.status) doc.drafts.delete(i)
     if (edits[i]) x.new = edits[i]
   })
   if (act !== 'undo') {
@@ -650,10 +704,10 @@ document.onkeydown = e => {
     e.preventDefault()
     idx = (idx + 1) % doc.changes.length
     draw()
-  } else if ((e.key === 'y' || e.key === 'Y') && !doc.changes[idx].status) {
+  } else if (!doc.compact && (e.key === 'y' || e.key === 'Y') && !doc.changes[idx].status) {
     e.preventDefault()
     run(() => decide('yes'))
-  } else if ((e.key === 'n' || e.key === 'N') && !doc.changes[idx].status) {
+  } else if (!doc.compact && (e.key === 'n' || e.key === 'N') && !doc.changes[idx].status) {
     e.preventDefault()
     run(() => decide('no'))
   }
@@ -669,8 +723,10 @@ document.onclick = e => {
   }
   run(async () => {
     switch (act) {
+      case 'compact': return setCompact(!doc.compact)
       case 'paragraph': return revealSuggestion(true)
       case 'controls':
+        if (doc.compact) setCompact(false)
         $('.controls').focus({preventScroll: true})
         return $('.controls').scrollIntoView({block: 'nearest'})
       case 'home': return home()
@@ -720,6 +776,7 @@ document.onclick = e => {
         }
         return
       case 'select':
+        doc.compact = false
         idx = Number(i)
         draw()
         return
