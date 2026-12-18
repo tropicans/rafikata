@@ -10,3 +10,12 @@
 ## Out of Scope
 
 Perubahan kebijakan login, model AI dan penyimpanan data.
+
+## Traceability
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| TXT-01 | Phase 11 | Pending |
+| PNL-01 | Phase 12 | Pending |
+| KEY-01 | Phase 13 | Pending |
+| E2E-01 | Phase 13 | Pending |
