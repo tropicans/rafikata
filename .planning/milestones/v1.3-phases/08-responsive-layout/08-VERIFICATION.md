@@ -15,4 +15,4 @@ Peran biasa tidak memiliki Pengaturan. Menu admin memuat tema dan dapat ditutup 
 - [x] Dari satu menu ringkas, pengguna dapat melihat akun, membuka pengaturan sesuai peran, mengganti tema, dan keluar.
 - [x] Pengguna dapat mengetuk kontrol keputusan saat meninjau saran di ponsel tanpa tertutup menu atau terpotong tepi layar.
 
-Bukti pengujian tersedia di [laporan v1.3](../../v1.3-MILESTONE-AUDIT.md) dan [uji browser](../../../test_ux.cjs). Pengujian memakai data contoh dan pemeriksaan otomatis, tanpa sesi Google nyata.
+Bukti pengujian tersedia di [laporan v1.3](../../../v1.3-MILESTONE-AUDIT.md) dan [uji browser](../../../../test_ux.cjs). Pengujian memakai data contoh dan pemeriksaan otomatis, tanpa sesi Google nyata.

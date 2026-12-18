@@ -8,14 +8,14 @@ RafiKata adalah aplikasi web pemeriksa ejaan dokumen Word (`.docx`) dwibahasa (B
 
 Menjaga naskah Word tetap rapi dan bebas typo dengan alur review kata demi kata yang cepat, akurat, dan aman tanpa merusak format asli dokumen `.docx`.
 
-## Current Milestone: v1.3 UX Refinement & Mobile Review
+## Current Milestone: v1.4 Mobile Reading & Review
 
-**Goal:** Menjaga konteks naskah saat meninjau saran dari layar kecil hingga desktop.
+**Goal:** Pengguna dapat membedakan versi tiap paragraf dan membaca naskah tanpa kehilangan suntingan.
 
 **Target features:**
-- Navigasi koreksi, cuplikan kalimat dan tindakan sesuai progres.
-- Menu akun ringkas, login responsif dan panduan akses.
-- Struktur judul, pencarian, label kamus dan regresi lintas ukuran.
+- Label Teks asli dan Hasil koreksi di ponsel.
+- Panel ringkas yang dapat dipulihkan saat menyunting.
+- Uji keyboard dan alur dokumen dari masuk sampai unduh.
 
 ## Requirements
 
@@ -37,7 +37,7 @@ Menjaga naskah Word tetap rapi dan bebas typo dengan alur review kata demi kata 
 
 ### Active
 
-Tujuh target v1.3 selesai. Lihat REQUIREMENTS.md.
+Lihat REQUIREMENTS.md untuk sasaran v1.4.
 
 ### Out of Scope
 
@@ -62,4 +62,4 @@ Tujuh target v1.3 selesai. Lihat REQUIREMENTS.md.
 This document evolves at phase transitions and milestone boundaries.
 
 ---
-*Last updated: 2026-12-18 after milestone v1.3 verification*
+*Last updated: 2026-12-18 after milestone v1.4 initialization*

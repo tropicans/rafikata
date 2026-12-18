@@ -15,4 +15,4 @@ Panduan dapat dibuka pada tiga ukuran. Tautan mengarah ke /auth/google. axe-core
 - [x] Dari pesan penolakan yang sama, pengguna dapat membaca cara meminta akses kepada admin.
 - [x] Dengan navigasi judul pada pembaca layar, pengguna menemukan judul utama dokumen dan menelusuri bagian serta subbagian pengaturan dalam urutan yang logis.
 
-Bukti pengujian tersedia di [laporan v1.3](../../v1.3-MILESTONE-AUDIT.md) dan [uji browser](../../../test_ux.cjs). Pengujian memakai data contoh dan pemeriksaan otomatis, tanpa sesi Google nyata.
+Bukti pengujian tersedia di [laporan v1.3](../../../v1.3-MILESTONE-AUDIT.md) dan [uji browser](../../../../test_ux.cjs). Pengujian memakai data contoh dan pemeriksaan otomatis, tanpa sesi Google nyata.
