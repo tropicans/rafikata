@@ -1,45 +1,21 @@
-# Requirements: RafiKata v1.2 Adaptive Learning & Phrase RAG
+# Requirements: RafiKata v1.3 UX Refinement & Mobile Review
 
-**Defined:** 2026-12-17
-**Core Value:** Menjaga naskah Word tetap rapi dan bebas typo dengan alur review kata demi kata yang cepat, akurat, dan aman tanpa merusak format asli dokumen `.docx`.
+**Defined:** 2026-12-18
 
-## v1.2 Requirements
+## v1.3 Requirements
 
-### Memori Pembelajaran & Skema PostgreSQL
+- [ ] **REV-01** Pengguna melihat konteks saran aktif, dapat menuju paragrafnya dan kembali ke kontrol saat navigasi, keputusan dan pembatalan. Prioritaskan persetujuan lalu unduh saat selesai.
+- [ ] **LAY-01** Pengguna ponsel dapat mengakses akun, pengaturan sesuai peran, tema dan keluar lewat menu ringkas serta kontrol keputusan yang mudah dijangkau.
+- [ ] **LAY-02** Pengguna melihat tombol masuk utuh tanpa menggulir pada 320 × 568.
+- [ ] **ACC-01** Pengguna yang ditolak dapat memilih akun lain atau membaca panduan meminta akses.
+- [ ] **ACC-02** Pengguna pembaca layar menemukan judul utama dokumen dan urutan heading pengaturan yang logis.
+- [ ] **FIND-01** Pengguna melihat jumlah hasil dari total dokumen, termasuk hasil nihil, dan label kamus permanen.
+- [ ] **DEMO-01** Pengguna ponsel melihat contoh koreksi singkat setelah tombol masuk dan deskripsi yang sesuai kedua tata letak.
 
-- [x] **LRN-01**: Ekstensi `pg_trgm` diaktifkan di PostgreSQL 18 bersama tabel `correction_stats` (statistik global anonim `old -> new`), `user_collocations` (pola kolokasi 2–3 kata per pengguna), dan `user_corpus` (potongan kalimat bersih per pengguna dengan indeks GIN `gin_trgm_ops`).
-- [x] **LRN-02**: Setiap keputusan review pada `/api/save` (`yes`, `no`, atau edit manual) memperbarui `correction_stats` secara inkremental sehingga sistem mengenali koreksi yang sering disetujui maupun yang sering ditolak.
-- [x] **LRN-03**: Saat dokumen diunggah atau selesai ditinjau, sistem mengekstrak pola kolokasi (*n-gram* 2–3 kata) dan potongan kalimat bersih milik `owner` ke `user_collocations` dan `user_corpus` dengan batas retensi per pengguna.
+## Verification
 
-### Retrieval Hybrid & Koreksi Frasa
+Uji ketujuh sasaran pada 320 × 568, 390 × 844 dan 1440 × 900. Gunakan dokumen dengan koreksi di paragraf 1 dan 16. Pertahankan format DOCX dan perilaku keputusan sebelumnya.
 
-- [ ] **LRN-04**: Fungsi *retrieval* hybrid mengambil *top-K* contoh kalimat relevan (via `pg_trgm` milik `owner`), pola kolokasi pengguna, serta preferensi `correction_stats` global untuk disuntikkan ke prompt AI (*in-context learning*) pada pemeriksaan dokumen berikutnya.
-- [ ] **LRN-05**: Prompt dan validasi di `wordfile.py` mendukung koreksi pasangan/frasa kata 2–3 kata (mis. gabungan/pemisahan kata dan kolokasi) tanpa mengizinkan penulisan ulang kalimat bebas.
+## Out of scope
 
-### Kontrol & Transparansi UI
-
-- [ ] **LRN-06**: Halaman pengguna menampilkan ringkasan memori pembelajaran pribadi (jumlah pola & contoh tersimpan) serta tombol untuk mereset memori pembelajaran pribadi tersebut.
-
-## Future Requirements
-
-- Vector RAG opsional menggunakan `pgvector` + `/embeddings` untuk pedoman eksternal berukuran besar.
-- Dukungan format dokumen selain `.docx` (`.odt`, `.rtf`).
-
-## Out of Scope
-
-- *Fine-tuning* bobot model LLM eksternal.
-- Berbagi isi kalimat dokumen mentah antar pengguna.
-
-## Traceability
-
-| Requirement | Phase | Status |
-|-------------|-------|--------|
-| LRN-01 | Phase 5 | Complete |
-| LRN-02 | Phase 5 | Complete |
-| LRN-03 | Phase 5 | Complete |
-| LRN-04 | Phase 6 | Pending |
-| LRN-05 | Phase 6 | Pending |
-| LRN-06 | Phase 6 | Pending |
-
----
-*Last updated: 2026-12-17 after roadmap creation for milestone v1.2*
+Perubahan mesin koreksi, skema data dan hak akses akun.
