@@ -422,7 +422,40 @@ async function openDoc(id) {
   draw()
 }
 
+function contextPreview(c) {
+  const chars = Array.from(doc.lines[c.p])
+  const end = c.a + Array.from(c.old).length
+  const before = chars.slice(Math.max(0, c.a - 43), c.a).join('')
+  const after = chars.slice(end, end + 43).join('')
+  return '<div class="context-preview" aria-live="polite">' +
+    '<span>Paragraf ' + (c.p + 1) + ' · ' + (c.a > 43 ? '…' : '') +
+    esc(before) + '<mark>' + esc(c.old.trim() ? c.old : '[spasi]') + '</mark>' +
+    esc(after) + (chars.length > end + 43 ? '…' : '') + '</span>' +
+    btn('paragraph', 'Lihat paragraf', 'link') + '</div>'
+}
+
+function revealSuggestion(readParagraph = false) {
+  const active = $('#lines .mark.focus')
+  if (!active) return
+  const controls = $('.controls')
+  const mobile = matchMedia('(max-width:760px)').matches
+  const dock = mobile ? controls : $('.bar')
+  // Keep short landscape screens scrollable even with long explanations.
+  dock.classList.toggle('undocked', dock.offsetHeight > innerHeight * 0.72)
+  const pinned = getComputedStyle(dock).position === 'sticky'
+  if (readParagraph || pinned) {
+    const top = pinned ? dock.offsetHeight : 0
+    window.scrollBy(0, active.getBoundingClientRect().top - top -
+      Math.max(8, (innerHeight - top - active.offsetHeight) / 2))
+  } else {
+    controls.scrollIntoView({block: 'start'})
+  }
+  if (readParagraph) active.focus({preventScroll: true})
+}
+
 function draw() {
+  const track = $('#track-changes')?.checked
+  const previous = document.activeElement?.dataset.act
   const cs = doc.changes
   const c = cs[idx]
   const approved = cs.filter(x => x.status === 'yes').length
@@ -440,7 +473,8 @@ function draw() {
   const samePending = c ? cs.filter(x => !x.status && x.old === c.old && x.new === c.new).length : 0
 
   const controlsHtml = c
-    ? '<div class="controls">' +
+    ? '<div class="controls" tabindex="-1" aria-label="Kontrol koreksi" role="group">' +
+      contextPreview(c) +
       '<div class="row">' +
       '<div class="actions">' +
       btn('prev', 'Sebelumnya', '', 'aria-label="Saran sebelumnya"') +
@@ -473,10 +507,11 @@ function draw() {
     (pending ? btn('all', 'Setujui semua') : '') +
     '<label class="track-toggle"><input type="checkbox" id="track-changes"> Track Changes</label>' +
     btn('download_matrix', 'Unduh Matriks') +
-    btn('download', 'Unduh DOCX', 'primary') +
+    btn('download', 'Unduh DOCX', pending ? '' : 'primary') +
     '</div>' +
     '</div>' +
     controlsHtml
+  $('#track-changes').checked = !!track
 
   if (!doc.lines.length) {
     $('#lines').innerHTML = '<div class="empty-box" style="padding:24px 4%">Dokumen ini tidak memiliki paragraf teks untuk diperiksa.</div>'
@@ -498,13 +533,19 @@ function draw() {
       }
       return out + esc(chars.slice(pos).join(''))
     }
-    return '<div class="pair"><div>' + side(false) + '</div><div class="right">' + side(true) + '</div></div>'
+    return '<div class="pair"><div>' + side(false) +
+      (c?.p === p ? btn('controls', 'Kembali ke kontrol', 'link back-controls') : '') +
+      '</div><div class="right">' + side(true) + '</div></div>'
   }).join('')
 
-  const active = $('.focus')
-  if (active && !matchMedia('(max-width:760px)').matches) {
-    active.scrollIntoView({ block: 'center' })
-  }
+  if (!c) return
+  const controls = $('.controls')
+  const restore = ['prev', 'next'].includes(previous) && controls.querySelector('[data-act="' + previous + '"]')
+  const completed = !pending && !restore && previous !== 'select'
+  const target = completed ? $('[data-act="download"]') : (restore || controls)
+  target.focus({preventScroll: true})
+  if (completed) $('.bar-summary').scrollIntoView({block: 'start'})
+  else revealSuggestion()
 }
 
 async function decide(act) {
@@ -576,6 +617,10 @@ document.onclick = e => {
   }
   run(async () => {
     switch (act) {
+      case 'paragraph': return revealSuggestion(true)
+      case 'controls':
+        $('.controls').focus({preventScroll: true})
+        return $('.controls').scrollIntoView({block: 'nearest'})
       case 'home': return home()
       case 'logout': await api('logout'); return home()
       case 'settings': return settings()

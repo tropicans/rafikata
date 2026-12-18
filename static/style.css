@@ -1124,3 +1124,41 @@ input.inline-fix-input {
   font-size: 12.5px;
   margin-left: 6px;
 }
+
+/* Review: keep context and decisions together while the document scrolls. */
+.context-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font: 16px/1.45 var(--font-serif);
+  overflow-wrap: anywhere;
+}
+.context-preview mark { background: var(--err-bg); color: var(--err-ink); }
+.context-preview button { flex: none; }
+.back-controls { display: block; font-family: var(--font-sans); }
+.controls .actions, .diff-pair { min-width: 0; overflow-wrap: anywhere; }
+.controls.undocked, .bar.undocked { position: static; }
+@media (max-width: 760px) {
+  .bar { display: contents; }
+  .controls {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    padding: 8px;
+    margin-bottom: 10px;
+  }
+  .controls .row, .controls .actions { gap: 5px; width: 100%; }
+  .controls .actions { justify-content: space-between; }
+  .controls button { padding: 6px 8px; font-size: 13px; }
+  .controls .diff-pair { width: 100%; }
+  .controls input.inline-fix-input { flex: 1 1 100px; min-width: 80px; font-size: 16px; min-height: 44px; }
+  .context-preview { font-size: 14px; margin-bottom: 4px; }
+  .context-preview > span { max-height: 6em; overflow: auto; }
+  .controls .diff-reason { max-height: 4em; overflow: auto; }
+  .review-head > div { min-width: 0; }
+}
+@media (max-width: 760px) and (max-height: 450px) {
+  .controls { position: static; }
+}
