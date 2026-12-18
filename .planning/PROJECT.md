@@ -33,9 +33,11 @@ Menjaga naskah Word tetap rapi dan bebas typo dengan alur review kata demi kata 
 
 - ✓ Memori pembelajaran pribadi, retrieval frasa dan kontrol reset — v1.2
 
+- ✓ Tinjauan responsif, navigasi akun, pemulihan akses dan perbaikan aksesibilitas — v1.3
+
 ### Active
 
-Lihat REQUIREMENTS.md untuk tujuh target UX v1.3.
+Tujuh target v1.3 selesai. Lihat REQUIREMENTS.md.
 
 ### Out of Scope
 
@@ -60,4 +62,4 @@ Lihat REQUIREMENTS.md untuk tujuh target UX v1.3.
 This document evolves at phase transitions and milestone boundaries.
 
 ---
-*Last updated: 2026-12-18 after milestone v1.3 initialization*
+*Last updated: 2026-12-18 after milestone v1.3 verification*

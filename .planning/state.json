@@ -32,12 +32,32 @@
       "number": "6",
       "name": "Retrieval Hybrid, Koreksi Frasa & Kontrol UI",
       "status": "complete"
+    },
+    {
+      "number": "7",
+      "name": "Mobile Review",
+      "status": "complete"
+    },
+    {
+      "number": "8",
+      "name": "Responsive Layout",
+      "status": "complete"
+    },
+    {
+      "number": "9",
+      "name": "Accessibility & Recovery",
+      "status": "complete"
+    },
+    {
+      "number": "10",
+      "name": "UX Polish & Regression",
+      "status": "complete"
     }
   ],
   "next": {
-    "command": "$gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "$gsd-new-milestone",
+    "label": "Mulai milestone berikutnya",
+    "reason": "Fase 7–10 selesai."
   },
-  "updated_at": "2026-12-18T07:56:41.181Z"
+  "updated_at": "2026-12-18T08:06:11.400697+00:00"
 }

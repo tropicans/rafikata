@@ -1,5 +1,9 @@
 # Milestones
 
+## v1.3 UX Refinement & Mobile Review (2026-12-18)
+
+Fase 7–10 selesai di Docker lokal. Tujuh kebutuhan mencakup konteks koreksi, navigasi seluler, pemulihan login, aksesibilitas, pencarian dan contoh dokumen. [Verifikasi](v1.3-MILESTONE-AUDIT.md).
+
 ## v1.2 Adaptive Learning & Phrase RAG (Shipped: 2026-12-17)
 
 **Phases completed:** Phases 5–6 (6/6 requirements)

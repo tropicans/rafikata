@@ -9,7 +9,7 @@ Pada **v1.3 UX Refinement & Mobile Review**, pengguna dapat mengikuti saran dari
 - ✅ **v1.0 Baseline** - Fondasi aplikasi Flask, Google OAuth, parsing `.docx`, dan review berdampingan (shipped prior to GSD tracking)
 - ✅ **v1.1 Enhancements** - Phases 1–4 (shipped 2026-12-17)
 - ✅ **v1.2 Adaptive Learning & Phrase RAG** - Phases 5–6 (shipped 2026-12-17)
-- 🚧 **v1.3 UX Refinement & Mobile Review** - Phases 7–10 (dalam perencanaan)
+- ✅ **v1.3 UX Refinement & Mobile Review** - Phases 7–10 (selesai 2026-12-18)
 
 ## Phases
 
@@ -35,12 +35,12 @@ Pada **v1.3 UX Refinement & Mobile Review**, pengguna dapat mengikuti saran dari
 
 </details>
 
-### 🚧 v1.3 UX Refinement & Mobile Review
+### ✅ v1.3 UX Refinement & Mobile Review
 
-- [ ] **Phase 7: Mobile Review** - Ikuti saran aktif dan kembali ke kontrol tanpa kehilangan konteks kalimat.
-- [ ] **Phase 8: Responsive Layout** - Jangkau tombol masuk, menu akun, dan tindakan tinjauan pada layar kecil.
-- [ ] **Phase 9: Accessibility & Recovery** - Temukan jalan keluar saat akses ditolak dan telusuri judul dengan pembaca layar.
-- [ ] **Phase 10: UX Polish & Regression** - Perjelas hasil pencarian, label kamus, dan contoh koreksi serta periksa alur lengkap pada tiga ukuran layar.
+- [x] **Phase 7: Mobile Review** - Ikuti saran aktif dan kembali ke kontrol tanpa kehilangan konteks kalimat.
+- [x] **Phase 8: Responsive Layout** - Jangkau tombol masuk, menu akun, dan tindakan tinjauan pada layar kecil.
+- [x] **Phase 9: Accessibility & Recovery** - Temukan jalan keluar saat akses ditolak dan telusuri judul dengan pembaca layar.
+- [x] **Phase 10: UX Polish & Regression** - Perjelas hasil pencarian, label kamus, dan contoh koreksi serta periksa alur lengkap pada tiga ukuran layar.
 
 ## Phase Details
 
@@ -53,7 +53,7 @@ Pada **v1.3 UX Refinement & Mobile Review**, pengguna dapat mengikuti saran dari
   2. Pengguna dapat menuju paragraf yang memuat saran dan kembali ke kontrol keputusan dengan saran yang sama tetap aktif.
   3. Setelah menyetujui, mengabaikan, atau membatalkan keputusan, pengguna melihat cuplikan dan dapat menjangkau kontrol untuk saran yang kini aktif.
   4. Tindakan utama adalah menyetujui saran selama tinjauan berlangsung dan mengunduh dokumen setelah semua saran diputuskan. Jika keputusan terakhir dibatalkan, tindakan persetujuan kembali menjadi pilihan utama.
-**Plans**: TBD
+**Plans**: 1/1 — [07-01](./phases/07-mobile-review/07-01-SUMMARY.md)
 **UI hint**: yes
 
 ### Phase 8: Responsive Layout
@@ -64,7 +64,7 @@ Pada **v1.3 UX Refinement & Mobile Review**, pengguna dapat mengikuti saran dari
   1. Pada layar 320 × 568, pengguna melihat seluruh tombol masuk saat halaman pertama dibuka tanpa menggulir.
   2. Dari satu menu ringkas, pengguna dapat melihat akun, membuka pengaturan sesuai peran, mengganti tema, dan keluar.
   3. Pengguna dapat mengetuk kontrol keputusan saat meninjau saran di ponsel tanpa tertutup menu atau terpotong tepi layar.
-**Plans**: TBD
+**Plans**: 1/1 — [08-01](./phases/08-responsive-layout/08-01-SUMMARY.md)
 **UI hint**: yes
 
 ### Phase 9: Accessibility & Recovery
@@ -75,7 +75,7 @@ Pada **v1.3 UX Refinement & Mobile Review**, pengguna dapat mengikuti saran dari
   1. Setelah akses ditolak, pengguna dapat memilih akun Google lain untuk mencoba masuk kembali.
   2. Dari pesan penolakan yang sama, pengguna dapat membaca cara meminta akses kepada admin.
   3. Dengan navigasi judul pada pembaca layar, pengguna menemukan judul utama dokumen dan menelusuri bagian serta subbagian pengaturan dalam urutan yang logis.
-**Plans**: TBD
+**Plans**: 1/1 — [09-01](./phases/09-accessibility-recovery/09-01-SUMMARY.md)
 **UI hint**: yes
 
 ### Phase 10: UX Polish & Regression
@@ -87,7 +87,7 @@ Pada **v1.3 UX Refinement & Mobile Review**, pengguna dapat mengikuti saran dari
   2. Label kolom kamus tetap terlihat saat kolom kosong maupun setelah pengguna mengetik.
   3. Pada ponsel, pengguna melihat contoh koreksi singkat setelah tombol masuk. Deskripsi tinjauan sesuai dengan tata letak yang terlihat di ponsel maupun desktop.
   4. Pada 320 × 568, 390 × 844, dan 1440 × 900, pengguna dapat menjalankan seluruh alur dalam tujuh kebutuhan v1.3. Untuk koreksi di paragraf 1 dan 16, hasil persetujuan, pengabaian, dan pembatalan tetap sesuai dengan keputusan pengguna, dan berkas `.docx` yang diunduh mempertahankan format aslinya.
-**Plans**: TBD
+**Plans**: 1/1 — [10-01](./phases/10-ux-polish-regression/10-01-SUMMARY.md)
 **UI hint**: yes
 
 ## Progress
@@ -102,7 +102,7 @@ Urutan pelaksanaan v1.3 adalah 7 → 8 → 9 → 10.
 | 4. Peningkatan UX Review, Kamus Pengecualian & Ekspor | v1.1 | 1/1 | Complete | 2026-12-17 |
 | 5. Memori Pembelajaran & Ekstraksi Korpus | v1.2 | 1/1 | Complete | 2026-12-17 |
 | 6. Retrieval Hybrid, Koreksi Frasa & Kontrol UI | v1.2 | 1/1 | Complete | 2026-12-17 |
-| 7. Mobile Review | v1.3 | 0/TBD | Not started | - |
-| 8. Responsive Layout | v1.3 | 0/TBD | Not started | - |
-| 9. Accessibility & Recovery | v1.3 | 0/TBD | Not started | - |
-| 10. UX Polish & Regression | v1.3 | 0/TBD | Not started | - |
+| 7. Mobile Review | v1.3 | 1/1 | Complete | 2026-12-18 |
+| 8. Responsive Layout | v1.3 | 1/1 | Complete | 2026-12-18 |
+| 9. Accessibility & Recovery | v1.3 | 1/1 | Complete | 2026-12-18 |
+| 10. UX Polish & Regression | v1.3 | 1/1 | Complete | 2026-12-18 |
