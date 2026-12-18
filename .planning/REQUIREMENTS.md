@@ -19,3 +19,17 @@ Uji ketujuh sasaran pada 320 × 568, 390 × 844 dan 1440 × 900. Gunakan dokumen
 ## Out of scope
 
 Perubahan mesin koreksi, skema data dan hak akses akun.
+
+## Traceability
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| REV-01 | Phase 7 | Pending |
+| LAY-01 | Phase 8 | Pending |
+| LAY-02 | Phase 8 | Pending |
+| ACC-01 | Phase 9 | Pending |
+| ACC-02 | Phase 9 | Pending |
+| FIND-01 | Phase 10 | Pending |
+| DEMO-01 | Phase 10 | Pending |
+
+Ketujuh kebutuhan v1.3 masing-masing dipetakan ke satu fase. Fase 10 memeriksa kembali seluruh alur pada ketiga ukuran layar.

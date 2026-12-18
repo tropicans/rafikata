@@ -2,13 +2,14 @@
 
 ## Overview
 
-Milestone **v1.2 Adaptive Learning & Phrase RAG** membuat RafiKata belajar secara otomatis dari dokumen yang diunggah dan keputusan review pengguna menggunakan Hybrid SQL + `pg_trgm` di PostgreSQL 18, dengan isolasi privasi per pengguna, statistik kata anonim global, dukungan koreksi frasa 2–3 kata, serta kontrol transparansi di UI.
+Pada **v1.3 UX Refinement & Mobile Review**, pengguna dapat mengikuti saran dari satu paragraf ke paragraf lain tanpa kehilangan konteks. Alur masuk, menu akun, dan kontrol tinjauan menyesuaikan ukuran layar. Pengujian akhir mencakup ketujuh kebutuhan pada ponsel dan desktop.
 
 ## Milestones
 
 - ✅ **v1.0 Baseline** - Fondasi aplikasi Flask, Google OAuth, parsing `.docx`, dan review berdampingan (shipped prior to GSD tracking)
 - ✅ **v1.1 Enhancements** - Phases 1–4 (shipped 2026-12-17)
 - ✅ **v1.2 Adaptive Learning & Phrase RAG** - Phases 5–6 (shipped 2026-12-17)
+- 🚧 **v1.3 UX Refinement & Mobile Review** - Phases 7–10 (dalam perencanaan)
 
 ## Phases
 
@@ -22,40 +23,76 @@ Milestone **v1.2 Adaptive Learning & Phrase RAG** membuat RafiKata belajar secar
 
 </details>
 
-### 🚧 v1.2 Adaptive Learning & Phrase RAG (In Progress)
+<details>
+<summary>✅ v1.2 Adaptive Learning & Phrase RAG (Phases 5–6) - SHIPPED 2026-12-17</summary>
 
 **Milestone Goal:** Membuat RafiKata belajar secara otomatis dari dokumen yang terus diunggah dan keputusan review pengguna menggunakan Hybrid SQL + `pg_trgm` di PostgreSQL 18, dengan isolasi privasi per pengguna dan statistik kata anonim global, serta mendukung koreksi pasangan/frasa kata (2–3 kata).
 
 - [x] **Phase 5: Memori Pembelajaran & Ekstraksi Korpus** - Aktivasi `pg_trgm`, skema memori pembelajaran PostgreSQL 18, perekaman statistik `/api/save`, serta ekstraksi kolokasi dan korpus kalimat per pengguna
 - [x] **Phase 6: Retrieval Hybrid, Koreksi Frasa & Kontrol UI** - Retrieval hybrid *top-K* untuk *in-context learning* AI, dukungan koreksi frasa 2–3 kata di `wordfile.py`, serta ringkasan dan reset memori di UI
 
+[Arsip roadmap v1.2](./milestones/v1.2-ROADMAP.md)
+
+</details>
+
+### 🚧 v1.3 UX Refinement & Mobile Review
+
+- [ ] **Phase 7: Mobile Review** - Ikuti saran aktif dan kembali ke kontrol tanpa kehilangan konteks kalimat.
+- [ ] **Phase 8: Responsive Layout** - Jangkau tombol masuk, menu akun, dan tindakan tinjauan pada layar kecil.
+- [ ] **Phase 9: Accessibility & Recovery** - Temukan jalan keluar saat akses ditolak dan telusuri judul dengan pembaca layar.
+- [ ] **Phase 10: UX Polish & Regression** - Perjelas hasil pencarian, label kamus, dan contoh koreksi serta periksa alur lengkap pada tiga ukuran layar.
+
 ## Phase Details
 
-### Phase 5: Memori Pembelajaran & Ekstraksi Korpus
-**Goal**: Fondasi memori pembelajaran PostgreSQL 18 aktif dan sistem otomatis merekam statistik koreksi global anonim serta korpus kalimat dan kolokasi milik pengguna dari aktivitas review dan unggahan dokumen.
-**Depends on**: Phase 4
-**Requirements**: LRN-01, LRN-02, LRN-03
+### Phase 7: Mobile Review
+**Goal**: Pengguna ponsel dapat membaca konteks setiap saran dan mengambil keputusan meskipun letak koreksi berjauhan.
+**Depends on**: Nothing
+**Requirements**: REV-01
 **Success Criteria** (what must be TRUE):
-  1. Ekstensi `pg_trgm` aktif di PostgreSQL 18 bersama tabel `correction_stats` (statistik global anonim `old -> new`), `user_collocations` (pola kolokasi 2–3 kata per pengguna), dan `user_corpus` (potongan kalimat bersih per pengguna dengan indeks GIN `gin_trgm_ops`).
-  2. Setiap keputusan review pada `/api/save` (`yes`, `no`, atau edit manual) memperbarui `correction_stats` secara inkremental sehingga koreksi yang sering disetujui maupun yang sering ditolak tercatat akurat.
-  3. Saat dokumen diunggah atau selesai ditinjau, sistem mengekstrak pola kolokasi (*n-gram* 2–3 kata) dan potongan kalimat bersih milik `owner` ke `user_collocations` dan `user_corpus` dengan batas retensi per pengguna yang terjaga.
+  1. Saat berpindah antara saran di paragraf 1 dan 16, pengguna melihat cuplikan kalimat yang sesuai dengan saran aktif.
+  2. Pengguna dapat menuju paragraf yang memuat saran dan kembali ke kontrol keputusan dengan saran yang sama tetap aktif.
+  3. Setelah menyetujui, mengabaikan, atau membatalkan keputusan, pengguna melihat cuplikan dan dapat menjangkau kontrol untuk saran yang kini aktif.
+  4. Tindakan utama adalah menyetujui saran selama tinjauan berlangsung dan mengunduh dokumen setelah semua saran diputuskan. Jika keputusan terakhir dibatalkan, tindakan persetujuan kembali menjadi pilihan utama.
 **Plans**: TBD
+**UI hint**: yes
 
-### Phase 6: Retrieval Hybrid, Koreksi Frasa & Kontrol UI
-**Goal**: Pemeriksaan AI memanfaatkan memori pembelajaran pribadi dan statistik global melalui retrieval hybrid, mendukung koreksi frasa 2–3 kata secara aman, dan pengguna dapat memantau serta mereset memori pribadinya di UI.
-**Depends on**: Phase 5
-**Requirements**: LRN-04, LRN-05, LRN-06
+### Phase 8: Responsive Layout
+**Goal**: Pengguna ponsel dapat masuk, mengelola akun, dan menjangkau tindakan tinjauan pada layar kecil.
+**Depends on**: Phase 7
+**Requirements**: LAY-01, LAY-02
 **Success Criteria** (what must be TRUE):
-  1. Pemeriksaan dokumen mengambil *top-K* contoh kalimat relevan milik `owner` (via `pg_trgm`), pola kolokasi pengguna, serta preferensi `correction_stats` global dan menyuntikkannya ke prompt AI tanpa membocorkan data pengguna lain.
-  2. Prompt dan validasi di `wordfile.py` mendeteksi serta mengoreksi pasangan/frasa kata 2–3 kata (mis. gabungan/pemisahan kata dan kolokasi) sambil tetap menolak penulisan ulang kalimat bebas.
-  3. Halaman pengguna menampilkan ringkasan memori pembelajaran pribadi (jumlah pola kolokasi dan contoh kalimat tersimpan) serta tombol reset yang menghapus memori pembelajaran milik pengguna tersebut.
+  1. Pada layar 320 × 568, pengguna melihat seluruh tombol masuk saat halaman pertama dibuka tanpa menggulir.
+  2. Dari satu menu ringkas, pengguna dapat melihat akun, membuka pengaturan sesuai peran, mengganti tema, dan keluar.
+  3. Pengguna dapat mengetuk kontrol keputusan saat meninjau saran di ponsel tanpa tertutup menu atau terpotong tepi layar.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 9: Accessibility & Recovery
+**Goal**: Pengguna dapat melanjutkan setelah penolakan akses dan menelusuri struktur halaman dengan pembaca layar.
+**Depends on**: Phase 8
+**Requirements**: ACC-01, ACC-02
+**Success Criteria** (what must be TRUE):
+  1. Setelah akses ditolak, pengguna dapat memilih akun Google lain untuk mencoba masuk kembali.
+  2. Dari pesan penolakan yang sama, pengguna dapat membaca cara meminta akses kepada admin.
+  3. Dengan navigasi judul pada pembaca layar, pengguna menemukan judul utama dokumen dan menelusuri bagian serta subbagian pengaturan dalam urutan yang logis.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 10: UX Polish & Regression
+**Goal**: Pengguna memahami hasil pencarian, fungsi kamus, dan contoh koreksi serta dapat menyelesaikan tinjauan secara konsisten di ponsel dan desktop.
+**Depends on**: Phase 9
+**Requirements**: FIND-01, DEMO-01
+**Success Criteria** (what must be TRUE):
+  1. Saat mencari dokumen, pengguna melihat jumlah hasil dibandingkan total dokumen, termasuk angka nol saat tidak ada kecocokan.
+  2. Label kolom kamus tetap terlihat saat kolom kosong maupun setelah pengguna mengetik.
+  3. Pada ponsel, pengguna melihat contoh koreksi singkat setelah tombol masuk. Deskripsi tinjauan sesuai dengan tata letak yang terlihat di ponsel maupun desktop.
+  4. Pada 320 × 568, 390 × 844, dan 1440 × 900, pengguna dapat menjalankan seluruh alur dalam tujuh kebutuhan v1.3. Untuk koreksi di paragraf 1 dan 16, hasil persetujuan, pengabaian, dan pembatalan tetap sesuai dengan keputusan pengguna, dan berkas `.docx` yang diunduh mempertahankan format aslinya.
 **Plans**: TBD
 **UI hint**: yes
 
 ## Progress
 
-**Execution Order:**
-Phases execute in numeric order: 5 → 6
+Urutan pelaksanaan v1.3 adalah 7 → 8 → 9 → 10.
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -65,3 +102,7 @@ Phases execute in numeric order: 5 → 6
 | 4. Peningkatan UX Review, Kamus Pengecualian & Ekspor | v1.1 | 1/1 | Complete | 2026-12-17 |
 | 5. Memori Pembelajaran & Ekstraksi Korpus | v1.2 | 1/1 | Complete | 2026-12-17 |
 | 6. Retrieval Hybrid, Koreksi Frasa & Kontrol UI | v1.2 | 1/1 | Complete | 2026-12-17 |
+| 7. Mobile Review | v1.3 | 0/TBD | Not started | - |
+| 8. Responsive Layout | v1.3 | 0/TBD | Not started | - |
+| 9. Accessibility & Recovery | v1.3 | 0/TBD | Not started | - |
+| 10. UX Polish & Regression | v1.3 | 0/TBD | Not started | - |
