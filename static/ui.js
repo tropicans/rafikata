@@ -576,9 +576,9 @@ function draw() {
       }
       return out + esc(chars.slice(pos).join(''))
     }
-    return '<div class="pair"><div>' + side(false) +
+    return '<div class="pair"><div><span class="version-label">Teks asli</span>' + side(false) +
       (c?.p === p ? btn('controls', 'Kembali ke kontrol', 'link back-controls') : '') +
-      '</div><div class="right">' + side(true) + '</div></div>'
+      '</div><div class="right"><span class="version-label">Hasil koreksi</span>' + side(true) + '</div></div>'
   }).join('')
 
   if (!c) return

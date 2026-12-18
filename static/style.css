@@ -1214,3 +1214,16 @@ input.inline-fix-input {
   .mobile-example { display: block; margin: 14px 0 0; font-size: 13px; }
   .mobile-example strong { color: var(--ok-ink); }
 }
+
+.version-label { display: none; }
+@media (max-width: 760px) {
+  .version-label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--ink-secondary);
+    font: 600 13px/1.4 var(--font-sans);
+  }
+  .right .version-label { color: var(--ok-ink); }
+  #lines .pair + .pair { border-top: 2px solid var(--border); }
+  #lines .pair .right { background: var(--bg-subtle); }
+}
