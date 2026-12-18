@@ -114,7 +114,7 @@ function btn(action, text, cls = '', extra = '') {
 }
 
 const AUTH_ERRORS = {
-  unregistered: email => 'Akun Google ' + (email ? email + ' ' : '') + 'belum didaftarkan oleh admin.',
+  unregistered: email => 'Akun Google ' + (email ? email + ' ' : '') + 'belum memiliki akses. Gunakan akun terdaftar atau minta akses kepada admin organisasi Anda.',
   cancelled: () => 'Proses masuk dengan Google dibatalkan.',
   unverified: () => 'Email Google Anda belum terverifikasi.',
   config: () => 'Login Google belum dikonfigurasi. Atur GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET di .env.',
@@ -184,6 +184,7 @@ async function home() {
   if (!state.name) {
     arrangeAccount()
     const errText = authErrCode && AUTH_ERRORS[authErrCode] ? AUTH_ERRORS[authErrCode](authErrEmail) : ''
+    const denied = authErrCode === 'unregistered'
     const configWarn = !state.google_ready && !errText
       ? '<div class="form-error" role="status">GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET belum diatur di .env.</div>'
       : ''
@@ -200,7 +201,10 @@ async function home() {
       '<h2>Masuk ke RafiKata</h2>' +
       '<p>Masuk menggunakan akun Google yang telah didaftarkan oleh admin.</p>' +
       (errText ? '<div class="form-error" role="alert">' + esc(errText) + '</div>' : configWarn) +
-      '<a href="/auth/google" class="google-btn">' + googleIcon() + '<span>Masuk dengan Google</span></a>' +
+      '<a href="/auth/google" class="google-btn">' + googleIcon() + '<span>' +
+      (denied ? 'Gunakan akun lain' : 'Masuk dengan Google') + '</span></a>' +
+      (denied ? '<details class="access-help"><summary>Panduan meminta akses</summary>' +
+        '<p>Hubungi admin organisasi melalui saluran internal. Minta admin mendaftarkan alamat Google Anda di Pengaturan RafiKata. Setelah dikonfirmasi, masuk kembali dengan akun tersebut.</p></details>' : '') +
       '</div>' +
       '</section>'
     return
@@ -313,19 +317,19 @@ async function settings() {
     '<div class="settings">' +
     '<div class="card">' +
     '<form id="add_user">' +
-    '<h3>Daftarkan Akun Google</h3>' +
+    '<h2>Daftarkan Akun Google</h2>' +
     '<p>Hanya email Google yang terdaftar di sini yang dapat masuk ke RafiKata.</p>' +
     '<label>Email Google<input required type="email" name="email" maxlength="254" placeholder="pengguna@gmail.com"></label>' +
     '<label>Nama tampilan (opsional)<input name="display_name" maxlength="100" placeholder="Nama pengguna"></label>' +
     '<button type="submit" class="primary">Daftarkan akun Google</button>' +
     '</form>' +
     '<div class="user-list">' +
-    '<div class="panel-head"><h4>Akun terdaftar</h4><small>' + data.users.length + ' akun</small></div>' +
+    '<div class="panel-head"><h3>Akun terdaftar</h3><small>' + data.users.length + ' akun</small></div>' +
     usersHtml +
     '</div>' +
     '</div>' +
     '<form id="save_ai" class="card">' +
-    '<h3>Konfigurasi AI</h3>' +
+    '<h2>Konfigurasi AI</h2>' +
     '<p>Atur endpoint OpenAI-compatible, API key, dan pilih model yang diambil dari endpoint.</p>' +
     '<label>Endpoint AI<input type="url" name="endpoint" id="ai-endpoint" value="' + esc(data.ai.endpoint) + '" placeholder="https://api.openai.com/v1"></label>' +
     '<small class="field-hint">Kosongkan endpoint untuk menggunakan kamus lokal terbatas.</small>' +
@@ -347,7 +351,7 @@ async function settings() {
     '</form>' +
     '<div class="card">' +
     '<form id="add_ignore_global">' +
-    '<h3>Kamus Pengecualian Global</h3>' +
+    '<h2>Kamus Pengecualian Global</h2>' +
     '<p>Kata yang ditambahkan di sini akan diabaikan untuk seluruh pengguna.</p>' +
     '<div class="input-row">' +
     '<input type="text" name="word" maxlength="80" placeholder="istilah-internal">' +
@@ -437,7 +441,7 @@ async function openDoc(id) {
   main.innerHTML =
     '<section class="review">' +
     '<div class="row review-head">' +
-    '<div><h2>' + esc(doc.name) + '</h2><small>Mode pemeriksaan: ' + esc(doc.mode) + '</small></div>' +
+    '<div><h1>' + esc(doc.name) + '</h1><small>Mode pemeriksaan: ' + esc(doc.mode) + '</small></div>' +
     btn('home', 'Kembali ke daftar dokumen', 'link') +
     '</div>' +
     '<div class="bar"></div>' +

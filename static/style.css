@@ -643,7 +643,8 @@ form button.primary {
   margin-bottom: 12px;
 }
 
-.review-head h2 {
+.review-head h1 {
+  font-size: clamp(22px, 3vw, 28px);
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -818,7 +819,7 @@ form button.primary {
   margin-bottom: 8px;
 }
 
-.user-list h4 {
+.user-list h3 {
   margin: 0;
   font-size: 14px;
 }
@@ -1197,3 +1198,8 @@ input.inline-fix-input {
   .login .intro-copy p, .login-box p { font-size: 14px; line-height: 1.45; }
   .google-btn { padding-inline: 6px; gap: 6px; }
 }
+
+.access-help { margin-top: 12px; }
+.access-help summary { cursor: pointer; color: var(--accent); padding: 10px 0; }
+.form-error { overflow-wrap: anywhere; }
+.settings h2 { font-size: 20px; }
