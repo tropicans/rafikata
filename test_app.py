@@ -1,4 +1,4 @@
-import os, io, json, threading
+import os, io, json, threading, time
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from unittest.mock import patch
 from urllib.parse import urlparse, parse_qs
@@ -165,6 +165,25 @@ for act in ['open', 'download', 'delete', 'save']:
 # User runs AI check using admin-configured endpoint & model
 ai = post('upload', sample=1, host='127.0.0.1')
 assert len(post('open', **ai)['changes']) == 1
+
+# v1.4: exercise the web client's asynchronous path with a real DOCX,
+# the isolated test database and the mock OAuth and AI providers.
+upload = post('upload', file=(io.BytesIO(wordfile.sample()), 'mobile-review.docx'),
+              host='127.0.0.1', **{'async': '1'})
+deadline = time.monotonic() + 15
+while True:
+    job = post('job_status', id=upload['job_id'])
+    if job['status'] == 'done':
+        break
+    assert job['status'] != 'error' and time.monotonic() < deadline, job['status']
+    time.sleep(0.1)
+review_id = job['doc_id']
+assert len(post('open', id=review_id)['changes']) == 1
+for decision, expected in [('no', 'Sya '), ('', 'Sya '), ('yes', 'Saya ')]:
+    post('save', id=review_id, statuses=json.dumps([decision]))
+    output = wordfile.Document(io.BytesIO(post('download', id=review_id)))
+    assert output.paragraphs[1].text.startswith(expected)
+    assert output.paragraphs[0].text == 'Laporan kegiatan'
 
 # Phase 1: ConnectionPool, v1.1 schema objects, and per-user document quota pruning
 import app as app_module
