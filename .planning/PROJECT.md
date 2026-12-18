@@ -8,16 +8,14 @@ RafiKata adalah aplikasi web pemeriksa ejaan dokumen Word (`.docx`) dwibahasa (B
 
 Menjaga naskah Word tetap rapi dan bebas typo dengan alur review kata demi kata yang cepat, akurat, dan aman tanpa merusak format asli dokumen `.docx`.
 
-## Current Milestone: v1.2 Adaptive Learning & Phrase RAG
+## Current Milestone: v1.3 UX Refinement & Mobile Review
 
-**Goal:** Membuat RafiKata belajar secara otomatis dari dokumen yang terus diunggah dan keputusan review pengguna menggunakan Hybrid SQL + `pg_trgm` di PostgreSQL 18, dengan isolasi privasi per pengguna dan statistik kata anonim global, serta mendukung koreksi pasangan/frasa kata (2–3 kata).
+**Goal:** Menjaga konteks naskah saat meninjau saran dari layar kecil hingga desktop.
 
 **Target features:**
-- Skema pembelajaran PostgreSQL 18 (`pg_trgm`, `correction_stats` global anonim, `user_collocations` & `user_corpus` per pengguna)
-- Perekaman sinyal pembelajaran otomatis dari keputusan `save` dan isi dokumen yang diunggah
-- Retrieval hybrid (*top-K* `pg_trgm` + statistik) yang disuntikkan ke prompt AI (*in-context learning*)
-- Perluasan validasi & prompt `wordfile.py` untuk koreksi pasangan/frasa kata (2–3 kata)
-- Ringkasan & kontrol memori pembelajaran pribadi di UI
+- Navigasi koreksi, cuplikan kalimat dan tindakan sesuai progres.
+- Menu akun ringkas, login responsif dan panduan akses.
+- Struktur judul, pencarian, label kamus dan regresi lintas ukuran.
 
 ## Requirements
 
@@ -33,9 +31,11 @@ Menjaga naskah Word tetap rapi dan bebas typo dengan alur review kata demi kata 
 - ✓ Pemrosesan AI asinkron, retry/backoff, logging terstruktur, dan validasi ekspor aman — v1.1
 - ✓ Edit saran inline, aksi massal per kata, Ignore List, ekspor Track Changes, dan pencarian riwayat — v1.1
 
+- ✓ Memori pembelajaran pribadi, retrieval frasa dan kontrol reset — v1.2
+
 ### Active
 
-Lihat `.planning/REQUIREMENTS.md` untuk daftar lengkap requirement milestone v1.1 (`REL-*`, `SEC-*`, `UX-*`, `DB-*`).
+Lihat REQUIREMENTS.md untuk tujuh target UX v1.3.
 
 ### Out of Scope
 
@@ -60,4 +60,4 @@ Lihat `.planning/REQUIREMENTS.md` untuk daftar lengkap requirement milestone v1.
 This document evolves at phase transitions and milestone boundaries.
 
 ---
-*Last updated: 2026-12-17 after milestone v1.1 initialization*
+*Last updated: 2026-12-18 after milestone v1.3 initialization*

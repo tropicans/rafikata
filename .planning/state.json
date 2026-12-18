@@ -1,0 +1,43 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v1.3",
+  "phases": [
+    {
+      "number": "1",
+      "name": "Fondasi Database & Kontrol Retensi",
+      "status": "complete"
+    },
+    {
+      "number": "2",
+      "name": "Keamanan Konfigurasi & Validasi Input",
+      "status": "complete"
+    },
+    {
+      "number": "3",
+      "name": "Keandalan Pemrosesan AI & Ekspor Aman",
+      "status": "complete"
+    },
+    {
+      "number": "4",
+      "name": "Peningkatan UX Review, Kamus Pengecualian & Ekspor",
+      "status": "complete"
+    },
+    {
+      "number": "5",
+      "name": "Memori Pembelajaran & Ekstraksi Korpus",
+      "status": "complete"
+    },
+    {
+      "number": "6",
+      "name": "Retrieval Hybrid, Koreksi Frasa & Kontrol UI",
+      "status": "complete"
+    }
+  ],
+  "next": {
+    "command": "$gsd-discuss-phase",
+    "label": "Discuss the first phase",
+    "reason": "Project initialized — plan your first phase"
+  },
+  "updated_at": "2026-12-18T07:56:41.181Z"
+}
