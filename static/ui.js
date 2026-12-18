@@ -141,15 +141,13 @@ function fmtDate(iso) {
 }
 
 function renderDocsList(docs, query = '') {
-  const q = query.trim().toLowerCase()
-  const filtered = q ? docs.filter(d => (d.name || '').toLowerCase().includes(q) || (d.mode || '').toLowerCase().includes(q)) : docs
-  if (!docs.length) {
+  if (!query && !docs.length) {
     return '<div class="empty-box">Belum ada dokumen yang diperiksa. Pilih berkas DOCX di atas atau coba dokumen contoh untuk memulai.</div>'
   }
-  if (!filtered.length) {
+  if (!docs.length) {
     return '<div class="empty-box">Tidak ada dokumen yang cocok dengan pencarian "' + esc(query) + '".</div>'
   }
-  return filtered.map(d => {
+  return docs.map(d => {
     const stat = d.total ? (d.approved + '/' + d.total + ' disetujui') : '0 saran'
     const dt = fmtDate(d.created_at)
     return '<div class="row item">' +
@@ -193,7 +191,7 @@ async function home() {
       '<div class="intro">' +
       '<div class="intro-copy">' +
       '<h1>Naskah rapi sebelum dikirim.</h1>' +
-      '<p>Periksa ejaan dokumen Word Anda, bandingkan teks asli dan saran perbaikan secara berdampingan, lalu unduh hasilnya.</p>' +
+      '<p>Periksa ejaan dokumen Word (.docx). Bandingkan teks asli dengan saran koreksi, lalu unduh hasilnya.</p>' +
       '</div>' +
       $('#art').innerHTML +
       '</div>' +
@@ -203,6 +201,7 @@ async function home() {
       (errText ? '<div class="form-error" role="alert">' + esc(errText) + '</div>' : configWarn) +
       '<a href="/auth/google" class="google-btn">' + googleIcon() + '<span>' +
       (denied ? 'Gunakan akun lain' : 'Masuk dengan Google') + '</span></a>' +
+      (!denied ? '<p class="mobile-example">Contoh koreksi · <s>pemeriksan</s> → <strong>pemeriksaan</strong></p>' : '') +
       (denied ? '<details class="access-help"><summary>Panduan meminta akses</summary>' +
         '<p>Hubungi admin organisasi melalui saluran internal. Minta admin mendaftarkan alamat Google Anda di Pengaturan RafiKata. Setelah dikonfirmasi, masuk kembali dengan akun tersebut.</p></details>' : '') +
       '</div>' +
@@ -246,15 +245,16 @@ async function home() {
     '<h3>Riwayat dokumen</h3>' +
     '<div class="panel-tools">' +
     (state.docs.length ? '<input type="search" id="doc-search" class="search-input" placeholder="Cari dokumen…" aria-label="Cari riwayat dokumen">' : '') +
-    '<small id="doc-count">' + state.docs.length + ' dokumen</small>' +
+    '<small id="doc-count" role="status">' + state.docs.length + ' dokumen</small>' +
     '</div>' +
     '</div>' +
     '<div id="docs-list">' + docsHtml + '</div>' +
     '</section>' +
     '<section class="panel ignore-panel">' +
     '<div class="panel-head"><h3>Kamus Pengecualian</h3><small>' + ig.personal.length + ' pribadi · ' + ig.global_words.length + ' global</small></div>' +
+    '<label for="personal-word">Kata yang diabaikan</label>' +
     '<form id="add_ignore_user" class="ignore-form">' +
-    '<input type="text" name="word" maxlength="80" placeholder="Tambah kata yang selalu diabaikan (mis. nama produk)">' +
+    '<input type="text" id="personal-word" name="word" maxlength="80" placeholder="Mis. nama produk">' +
     '<button type="submit">Tambah</button>' +
     '</form>' +
     renderIgnoreChips(ig.personal, true) +
@@ -273,7 +273,13 @@ async function home() {
   const searchInp = $('#doc-search')
   if (searchInp) {
     searchInp.oninput = () => {
-      $('#docs-list').innerHTML = renderDocsList(state.docs, searchInp.value)
+      const query = searchInp.value.trim()
+      const q = query.toLowerCase()
+      const matches = q ? state.docs.filter(d =>
+        [d.name, d.mode].some(value => (value || '').toLowerCase().includes(q))
+      ) : state.docs
+      $('#doc-count').textContent = (q ? matches.length + ' dari ' : '') + state.docs.length + ' dokumen'
+      $('#docs-list').innerHTML = renderDocsList(matches, query)
     }
   }
 
@@ -353,8 +359,9 @@ async function settings() {
     '<form id="add_ignore_global">' +
     '<h2>Kamus Pengecualian Global</h2>' +
     '<p>Kata yang ditambahkan di sini akan diabaikan untuk seluruh pengguna.</p>' +
+    '<label for="global-word">Kata yang diabaikan untuk semua pengguna</label>' +
     '<div class="input-row">' +
-    '<input type="text" name="word" maxlength="80" placeholder="istilah-internal">' +
+    '<input type="text" id="global-word" name="word" maxlength="80" placeholder="istilah-internal">' +
     '<button type="submit" class="primary">Tambah Global</button>' +
     '</div>' +
     '</form>' +
@@ -456,12 +463,13 @@ async function openDoc(id) {
 function contextPreview(c) {
   const chars = Array.from(doc.lines[c.p])
   const end = c.a + Array.from(c.old).length
-  const before = chars.slice(Math.max(0, c.a - 43), c.a).join('')
-  const after = chars.slice(end, end + 43).join('')
+  const radius = mobileLayout.matches ? 24 : 60
+  const before = chars.slice(Math.max(0, c.a - radius), c.a).join('')
+  const after = chars.slice(end, end + radius).join('')
   return '<div class="context-preview" aria-live="polite">' +
-    '<span>Paragraf ' + (c.p + 1) + ' · ' + (c.a > 43 ? '…' : '') +
+    '<span>Paragraf ' + (c.p + 1) + ' · ' + (c.a > radius ? '…' : '') +
     esc(before) + '<mark>' + esc(c.old.trim() ? c.old : '[spasi]') + '</mark>' +
-    esc(after) + (chars.length > end + 43 ? '…' : '') + '</span>' +
+    esc(after) + (chars.length > end + radius ? '…' : '') + '</span>' +
     btn('paragraph', 'Lihat paragraf', 'link') + '</div>'
 }
 
@@ -469,10 +477,12 @@ function revealSuggestion(readParagraph = false) {
   const active = $('#lines .mark.focus')
   if (!active) return
   const controls = $('.controls')
-  const mobile = matchMedia('(max-width:760px)').matches
-  const dock = mobile ? controls : $('.bar')
+  const mobile = mobileLayout.matches
+  const dock = mobile && !$('.bar').classList.contains('finished') ? controls : $('.bar')
   // Keep short landscape screens scrollable even with long explanations.
   dock.classList.toggle('undocked', dock.offsetHeight > innerHeight * 0.72)
+  const highlight = $('.context-preview mark')
+  if (mobile && highlight) highlight.parentElement.scrollTop = Math.max(0, highlight.offsetTop - 18)
   const pinned = getComputedStyle(dock).position === 'sticky'
   if (readParagraph || pinned) {
     const top = pinned ? dock.offsetHeight : 0
@@ -531,6 +541,8 @@ function draw() {
       '</div>'
     : ''
 
+  $('.bar').classList.toggle('finished', !pending)
+  $('.bar').classList.remove('undocked')
   $('.bar').innerHTML =
     '<div class="row">' +
     '<span class="bar-summary">' + summaryText + '</span>' +
@@ -571,12 +583,13 @@ function draw() {
 
   if (!c) return
   const controls = $('.controls')
-  const restore = ['prev', 'next'].includes(previous) && controls.querySelector('[data-act="' + previous + '"]')
+  const restore = ['prev', 'next'].includes(previous)
+    ? controls.querySelector('[data-act="' + previous + '"]') : null
   const completed = !pending && !restore && previous !== 'select'
   const target = completed ? $('[data-act="download"]') : (restore || controls)
   target.focus({preventScroll: true})
-  if (completed) $('.bar-summary').scrollIntoView({block: 'start'})
-  else revealSuggestion()
+  revealSuggestion()
+  if (completed && $('.bar').classList.contains('undocked')) target.scrollIntoView({block: 'nearest'})
 }
 
 async function decide(act) {
@@ -628,6 +641,7 @@ document.onkeydown = e => {
   }
   if (!doc || !doc.changes.length) return
   if (e.target.closest('input, textarea, select')) return
+  if (busy) return
   if (e.key === 'ArrowLeft') {
     e.preventDefault()
     idx = (idx - 1 + doc.changes.length) % doc.changes.length
@@ -708,7 +722,6 @@ document.onclick = e => {
       case 'select':
         idx = Number(i)
         draw()
-        if (innerWidth <= 760) $('.bar').scrollIntoView()
         return
       case 'prev':
       case 'next':

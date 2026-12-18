@@ -1141,8 +1141,12 @@ input.inline-fix-input {
 .back-controls { display: block; font-family: var(--font-sans); }
 .controls .actions, .diff-pair { min-width: 0; overflow-wrap: anywhere; }
 .controls.undocked, .bar.undocked { position: static; }
+.controls .diff-old, .controls .diff-new { max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
-  .bar { display: contents; }
+  .bar:not(.finished) { display: contents; }
+  .bar.finished { position: sticky; padding-block: 4px; }
+  .bar.finished.undocked, .bar.finished .controls { position: static; }
+  .bar.finished .controls { margin-block: 4px 0; }
   .controls {
     position: sticky;
     top: 0;
@@ -1156,7 +1160,7 @@ input.inline-fix-input {
   .controls .diff-pair { width: 100%; }
   .controls input.inline-fix-input { flex: 1 1 100px; min-width: 80px; font-size: 16px; min-height: 44px; }
   .context-preview { font-size: 14px; margin-bottom: 4px; }
-  .context-preview > span { max-height: 6em; overflow: auto; }
+  .context-preview > span { position: relative; max-height: 6em; overflow: auto; }
   .controls .diff-reason { max-height: 4em; overflow: auto; }
   .review-head > div { min-width: 0; }
 }
@@ -1203,3 +1207,10 @@ input.inline-fix-input {
 .access-help summary { cursor: pointer; color: var(--accent); padding: 10px 0; }
 .form-error { overflow-wrap: anywhere; }
 .settings h2 { font-size: 20px; }
+
+.mobile-example { display: none; }
+#doc-count { white-space: nowrap; }
+@media (max-width: 760px) {
+  .mobile-example { display: block; margin: 14px 0 0; font-size: 13px; }
+  .mobile-example strong { color: var(--ok-ink); }
+}

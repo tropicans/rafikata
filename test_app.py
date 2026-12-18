@@ -84,6 +84,25 @@ assert result.paragraphs[0].runs[1].bold
 assert result.tables[0].cell(0, 0).text == 'received'
 assert result.sections[0].header.paragraphs[0].text == 'spelling'
 
+# Decisions on distant paragraphs must survive undo and export.
+long_doc = wordfile.Document()
+long_doc.add_paragraph().add_run('untk').bold = True
+for _ in range(14):
+    long_doc.add_paragraph('Isi laporan.')
+long_doc.add_paragraph().add_run('speling').italic = True
+long_buf = io.BytesIO()
+long_doc.save(long_buf)
+long_buf.seek(0)
+long_id = post('upload', file=(long_buf, 'review.docx'))['id']
+assert [change['p'] for change in post('open', id=long_id)['changes']] == [0, 15]
+for decisions in (['yes', ''], ['yes', 'no'], ['yes', ''], ['yes', 'no']):
+    post('save', id=long_id, statuses=json.dumps(decisions))
+    saved = post('open', id=long_id)['changes']
+    assert [change.get('status') or '' for change in saved] == decisions
+exported = wordfile.Document(io.BytesIO(post('download', id=long_id)))
+assert exported.paragraphs[0].text == 'untuk' and exported.paragraphs[0].runs[0].bold
+assert exported.paragraphs[15].text == 'speling' and exported.paragraphs[15].runs[0].italic
+
 
 # Mock OpenAI-compatible server for /v1/models and /v1/chat/completions
 class Mock(BaseHTTPRequestHandler):
