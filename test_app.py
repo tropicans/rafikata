@@ -8,11 +8,14 @@ os.environ['AI_ENDPOINT'] = ''
 os.environ['GOOGLE_CLIENT_ID'] = 'test-client-id'
 os.environ['GOOGLE_CLIENT_SECRET'] = 'test-client-secret'
 
-from app import app, db, wordfile
+os.environ['ADMIN_EMAIL'] = ' Admin@Example.com '
+from app import ADMIN_EMAIL, app, db, wordfile
+
+assert ADMIN_EMAIL == 'admin@example.com'
 
 with app.app_context():
     db().execute('truncate docs, users, settings, ignore_words, jobs, correction_stats, user_collocations, user_corpus restart identity cascade')
-    db().execute("insert into users(name, email, is_admin) values('admin@example.com', 'admin@example.com', true)")
+    db().execute("insert into users(name, email, is_admin) values(%s, %s, true)", (ADMIN_EMAIL, ADMIN_EMAIL))
 
 c = app.test_client()
 
@@ -53,11 +56,11 @@ assert cf_redirect == 'https://rafikata.yudhiar.fun/auth/google/callback', cf_re
 r_unreg = google_login_as('stranger@gmail.com')
 assert r_unreg.status_code == 302 and 'auth_error=unregistered' in r_unreg.headers['Location']
 
-# Admin admin@example.com logs in
-r_admin = google_login_as('admin@example.com', 'Admin Utama')
+# Configured admin logs in
+r_admin = google_login_as(ADMIN_EMAIL, 'Admin Utama')
 assert r_admin.status_code == 302 and r_admin.headers['Location'].endswith('/')
 st = post('state')
-assert st['admin'] is True and st['email'] == 'admin@example.com'
+assert st['admin'] is True and st['email'] == ADMIN_EMAIL
 
 # Admin registers another Google account
 post('add_user', email='user@gmail.com', display_name='Pengguna Biasa')
@@ -163,7 +166,7 @@ with patch.object(app_module, 'MAX_DOCS_PER_USER', 2):
 # Phase 2: Security tests (SEC-01..SEC-04)
 # SEC-01: admin_data masks API key; save_ai preserves key when blank; query_models falls back to saved key
 post('logout')
-google_login_as('admin@example.com', 'Admin Utama')
+google_login_as(ADMIN_EMAIL, 'Admin Utama')
 adm = post('admin_data')
 assert adm['ai']['has_api_key'] is True
 assert adm['ai']['api_key'] == 'tes••••cret', adm['ai']['api_key']
@@ -183,7 +186,7 @@ bad_docx = c.post('/api/upload', headers={'X-Rafi': '1'}, data={'file': (io.Byte
 assert bad_docx.status_code == 200 and bad_docx.json.get('error')
 
 # SEC-04: Reject cloud metadata & non-HTTP(S) AI endpoints
-google_login_as('admin@example.com', 'Admin Utama')
+google_login_as(ADMIN_EMAIL, 'Admin Utama')
 for bad_url in ['ftp://example.com', 'http://169.254.169.254/latest/meta-data', 'http://metadata.google.internal/computeMetadata/v1']:
     r_bad = c.post('/api/save_ai', headers={'X-Rafi': '1'}, data={'endpoint': bad_url, 'api_key': '', 'model': ''})
     assert r_bad.json.get('error'), bad_url
@@ -234,7 +237,7 @@ except ValueError:
 
 # Phase 4: UX & Export tests (UX-01..UX-05)
 # UX-03: Personal and global ignore_words filtering
-google_login_as('admin@example.com', 'Admin Utama')
+google_login_as(ADMIN_EMAIL, 'Admin Utama')
 post('save_ai', endpoint='', api_key='', model='')  # switch to local dictionary
 google_login_as('user@gmail.com', 'User Satu')
 post('add_ignore', word='aktifitas')
@@ -249,7 +252,7 @@ assert all(ch['old'] != 'aktifitas' for ch in ig_changes)
 assert any(ch['old'] == 'resiko' for ch in ig_changes)
 
 # Admin global ignore word
-google_login_as('admin@example.com', 'Admin Utama')
+google_login_as(ADMIN_EMAIL, 'Admin Utama')
 post('add_ignore', word='resiko', scope='global')
 google_login_as('user@gmail.com', 'User Satu')
 buf_ig2 = io.BytesIO()

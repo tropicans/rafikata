@@ -12,7 +12,7 @@ Pada instalasi baru salin `.env.example` ke `.env` dan isi `POSTGRES_PASSWORD` s
 - Tambahkan **Authorized redirect URI** di Google Cloud Console:
   - `http://127.0.0.1:18826/auth/google/callback`
   - `http://localhost:18826/auth/google/callback`
-- Akun admin utama adalah `admin@example.com` (otomatis dibuat saat startup).
+- Sebelum menjalankan aplikasi, isi `ADMIN_EMAIL` di `.env` dengan alamat akun Google admin utama (contoh `ADMIN_EMAIL=admin@example.com`). Jalankan `docker compose up -d --build` untuk menerapkan perubahan. Aplikasi membuat akun tersebut jika belum ada dan memberikan hak admin. Mengganti alamat ini tidak mencabut hak admin akun lama.
 - Untuk mengizinkan akun Google lain masuk, admin mendaftarkan email Google tersebut melalui **Panel Admin** (`Pengaturan`).
 
 ### Konfigurasi AI

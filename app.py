@@ -17,7 +17,14 @@ logging.basicConfig(
 )
 logger = logging.getLogger('rafikata')
 
-ADMIN_EMAIL = 'admin@example.com'
+def valid_email(email):
+    return len(email) <= 254 and bool(re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email))
+
+
+ADMIN_EMAIL = os.getenv('ADMIN_EMAIL', '').strip().lower()
+if not valid_email(ADMIN_EMAIL):
+    raise RuntimeError('Isi ADMIN_EMAIL di .env dengan alamat email Google yang valid.')
+
 GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 
@@ -469,7 +476,7 @@ def api(action):
         if action == 'add_user':
             email = f.get('email', '').strip().lower()
             display_name = f.get('display_name', '').strip()
-            if not email or len(email) > 254 or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email):
+            if not valid_email(email):
                 return dict(error='Masukkan alamat email Google yang valid.')
             if len(display_name) > 100:
                 return dict(error='Nama tampilan maksimal 100 karakter.')

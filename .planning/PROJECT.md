@@ -23,7 +23,7 @@ Menjaga naskah Word tetap rapi dan bebas typo dengan alur review kata demi kata 
 
 ### Validated
 
-- ✓ Login Google OAuth 2.0 dengan whitelist akun oleh admin utama (`admin@example.com`) — v1.0
+- ✓ Login Google OAuth 2.0 dengan whitelist akun oleh admin utama (`ADMIN_EMAIL`) — v1.0
 - ✓ Unggah dan parsing `.docx` (paragraf, tabel, header, footer, footnote, endnote) dengan mempertahankan formatting run XML — v1.0
 - ✓ Pemeriksaan ejaan via endpoint OpenAI-compatible atau kamus lokal terbatas — v1.0
 - ✓ Antarmuka review berdampingan dengan pintasan keyboard dan ekspor `.docx` — v1.0
